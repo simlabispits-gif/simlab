@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Demandes de matériel – Centre de simulation et laboratoire</title>
-<meta name="description" content="Portail de demandes de matériel, consommables et réactifs – avec brouillons, reprise de demandes et réponses du gestionnaire.">
+<meta name="description" content="Portail de demandes de matériel, consommables et réactifs, relié à Google Sheets – avec brouillons, reprise de demandes et réponses du gestionnaire.">
 <style>
 :root{
   --bg:#f5f7f8;--card:#fff;--ink:#16252b;--muted:#5b6b72;--line:#dbe3e6;
@@ -100,6 +100,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
   <a href="#/mes" data-nav>Mes demandes</a>
   <a href="#/suivi" data-nav data-mgr hidden>Suivi (gestionnaire)</a>
   <a href="#/recap" data-nav data-mgr hidden>Récapitulatif</a>
+  <a href="#/config" data-nav>Google Sheets</a>
   <span class="nav-user" id="navUser"></span>
   <a href="#/connexion" id="navLogin">Connexion</a>
   <button id="navLogout" hidden>Déconnexion</button>
@@ -115,7 +116,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
     </div>
     <h2 style="font-size:17px">Comment ça marche ?</h2>
     <div class="steps">
-      <div class="step"><strong>Connectez-vous</strong><p class="muted">Indiquez votre nom.</p></div>
+      <div class="step"><strong>Connectez-vous</strong><p class="muted">Indiquez votre nom. Les gestionnaires utilisent le code communiqué par l'administration.</p></div>
       <div class="step"><strong>Décrivez vos besoins</strong><p class="muted">Date de la séance, option, articles avec quantités et unités.</p></div>
       <div class="step"><strong>Reprenez à tout moment</strong><p class="muted">Le formulaire s'enregistre en brouillon : quittez la page, retrouvez-le au retour. « Reprendre » recopie aussi une demande déjà envoyée.</p></div>
       <div class="step"><strong>Suivez la préparation</strong><p class="muted">Nouvelle → En préparation → Prête (ou Refusée), avec la réponse du gestionnaire.</p></div>
@@ -148,7 +149,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
         <p class="muted">Une demande ne peut être annulée qu'au statut « Nouvelle ».</p>
       </div>
     </div>
-    <div class="notice">ℹ️ Version de test : les données sont enregistrées <strong>dans ce navigateur</strong> (localStorage).<br>🆕 Brouillon automatique du formulaire, reprise d'une demande passée (bouton « Reprendre » dans Mes demandes) et réponse du gestionnaire.</div>
+    <div class="notice">ℹ️ <strong>Google Sheets</strong> : reliez le portail à votre classeur depuis la page « Google Sheets » — chaque demande y sera enregistrée (onglet « Demandes », créé automatiquement). Sans lien configuré, les données restent dans ce navigateur.<br>🆕 Brouillon automatique du formulaire, reprise d'une demande passée (bouton « Reprendre » dans Mes demandes) et réponse du gestionnaire.</div>
   </section>
 
   <!-- ================= CONNEXION ================= -->
@@ -256,9 +257,29 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
     </div>
   </section>
 
+  <!-- ================= GOOGLE SHEETS ================= -->
+  <section class="page" id="p-config" hidden>
+    <div class="card" style="max-width:680px;margin:0 auto">
+      <h2>Connexion à Google Sheets</h2>
+      <div id="sheetStatus" class="msg" style="margin:0 0 12px"></div>
+      <div style="margin-bottom:12px">
+        <label for="f-sheeturl">URL de l'application Web (elle se termine par /exec)</label>
+        <input id="f-sheeturl" type="url" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false">
+      </div>
+      <div class="row">
+        <button type="button" id="sheetSave" class="primary">Enregistrer et tester</button>
+        <button type="button" id="sheetRefresh">Resynchroniser</button>
+        <button type="button" id="sheetClear">Dissocier</button>
+      </div>
+      <p class="msg" id="sheetMsg" role="status"></p>
+      <p class="muted" style="font-size:12.5px;margin-bottom:4px"><strong>Mode d'emploi (5 min) :</strong> ouvrez votre classeur sur sheets.google.com → Extensions → Apps Script → collez le contenu du fichier <strong>apps-script.gs</strong> (en changeant le code gestionnaire dans le script) → Déployer → Nouveau déploiement → « Application Web », exécuter en tant que « Moi », accès « Tout le monde » → autorisez, puis collez ici l'URL se terminant par /exec.</p>
+      <p class="muted" style="font-size:12.5px;margin:0">Chaque demande écrit une ligne par article dans l'onglet « Demandes » (créé automatiquement). Le statut, la réponse du gestionnaire, les annulations et suppressions mettent à jour ces mêmes lignes.</p>
+    </div>
+  </section>
+
 </main>
 
-<footer>© Centre de simulation et laboratoire — version de test autonome (données stockées dans ce navigateur).</footer>
+<footer>© Centre de simulation et laboratoire — portail des demandes de matériel ; données enregistrées dans Google Sheets si configuré, sinon dans ce navigateur.</footer>
 
 <div class="toast" id="toast" role="status"></div>
 
@@ -266,14 +287,14 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
 "use strict";
 
 /* ==== Paramètres ==== */
-const CODE_GESTIONNAIRE="GEST-2025";
+const CODE_GESTIONNAIRE="GEST-2025"; /* utilisé uniquement si le portail n'est pas relié à Google Sheets */
 const STATUSES=[["nouvelle","Nouvelle"],["encours","En préparation"],["prete","Prête"],["refusee","Refusée"]];
 const TYPES=["Matériel","Consommable","Réactif"];
 const UNITS=["unité(s)","boîte(s)","paquet(s)","flacon(s)","mL","L","g","kg","kit(s)"];
-const OPTIONS=["Soins infirmiers","Sage-femme","Kinésithérapie","Technicien de laboratoire","Technicien de Radio","Pharmacie","Anesthésie-réanimation","Autre"];
+const OPTIONS=["Soins infirmiers","Sage-femme","Kinésithérapie","Technicien de laboratoire","Imagerie médicale","Pharmacie","Anesthésie-réanimation","Autre"];
 
 const LS_REQ="csl_requests_v1",LS_SESSION="csl_session_v1",LS_DRAFT="csl_draft_v1";
-const PAGES=["accueil","connexion","demande","mes","suivi","recap"];
+const PAGES=["accueil","connexion","demande","mes","suivi","recap","config"];
 const $=id=>document.getElementById(id);
 const sLabel=k=>(STATUSES.find(s=>s[0]===k)||[,k])[1];
 
@@ -293,6 +314,7 @@ const fmtDate=s=>{if(!s)return"";const[a,b,c]=s.split("-");return c+"/"+b+"/"+a}
 const fmtTs=t=>{try{return new Date(t).toLocaleDateString("fr-FR")}catch(e){return""}};
 const fmtDateTime=t=>{try{return new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}catch(e){return""}};
 const uid=()=>"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const currentPage=()=>((location.hash||"#/accueil").slice(2)||"accueil");
 
 /* ==== Stockage (localStorage) ==== */
 function getRequests(){try{return JSON.parse(localStorage.getItem(LS_REQ))||[]}catch(e){return[]}}
@@ -311,6 +333,53 @@ function logout(){
   renderChrome();go("accueil");
 }
 function isManager(){const s=getSession();return!!(s&&s.role==="gestionnaire")}
+
+/* ==== Liaison Google Sheets (Apps Script) ==== */
+const LS_SHEET_URL="csl_sheet_url_v1";
+/* OPTION PRÉCONFIGURATION : collez ici l'URL de déploiement du script (elle se termine par /exec)
+   pour que tous les utilisateurs l'aient déjà — inutile de la saisir sur chaque appareil.
+   Laissez vide pour la saisir via la page « Google Sheets » du portail. */
+const SHEET_URL_DEFAUT="https://script.google.com/macros/s/AKfycbxV86Dxy2B1biGAJ5g2W8xRyaYwAb8PK1DIE8FoP2SlVWEh_l_TZlhQWdpK1aHnEvlb/exec";
+let syncWarned=false,lastSyncOk=null;
+function sheetUrl(){
+  const saved=String(localStorage.getItem(LS_SHEET_URL)||"").trim();
+  return saved||SHEET_URL_DEFAUT;
+}
+function sheetsOn(){return!!sheetUrl()}
+async function api(action,data){
+  const url=sheetUrl();
+  if(!url)throw new Error("Google Sheets non configuré");
+  const ctrl=new AbortController();
+  const t=setTimeout(()=>ctrl.abort(),15000);
+  let res;
+  try{
+    res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify(Object.assign({action:action},data||{})),signal:ctrl.signal});
+  }catch(e){
+    throw new Error(e.name==="AbortError"?"délai dépassé (15 s)":"réseau indisponible");
+  }finally{clearTimeout(t)}
+  let j;
+  try{j=await res.json()}
+  catch(e){throw new Error("réponse invalide du script : vérifiez l'URL /exec et le déploiement en accès « Tout le monde »")}
+  if(!j.ok)throw new Error(j.error||"erreur côté script");
+  lastSyncOk=Date.now();
+  return j;
+}
+async function refreshRequests(silent){
+  if(!sheetsOn())return false;
+  try{
+    const j=await api("list");
+    saveRequests(j.requests||[]);
+    syncWarned=false;
+    const p=currentPage();
+    if(p==="mes")renderMine();else if(p==="suivi")renderSuivi();else if(p==="recap")renderRecap();
+    return true;
+  }catch(e){
+    if(!silent&&!syncWarned){flash("Synchronisation Google Sheets indisponible : données locales affichées.",false);syncWarned=true}
+    console.warn("Sheets sync :",e);
+    return false;
+  }
+}
 
 /* ==== Notifications ==== */
 let flashTimer=null;
@@ -350,6 +419,8 @@ function route(){
   if(p==="mes")renderMine();
   if(p==="suivi")renderSuivi();
   if(p==="recap")renderRecap();
+  if(p==="config")renderConfig();
+  if(sheetsOn()&&(p==="mes"||p==="suivi"||p==="recap"))refreshRequests(true);
   window.scrollTo({top:0});
 }
 
@@ -379,14 +450,23 @@ $("loginForm").addEventListener("submit",ev=>{
   const name=$("f-name").value.trim();
   if(!name){msg.className="msg err";msg.textContent="Indiquez votre nom.";return}
   const role=document.querySelector('input[name="role"]:checked').value;
-  if(role==="gestionnaire"&&$("f-code").value!==CODE_GESTIONNAIRE){
-    msg.className="msg err";msg.textContent="Code gestionnaire incorrect.";return;
-  }
-  setSession({name,role});
-  blankForm();
-  renderChrome();
-  flash("Bienvenue, "+name+" !");
-  go(role==="gestionnaire"?"suivi":"demande");
+  const code=$("f-code").value;
+  const finish=()=>{
+    setSession({name,role,code:role==="gestionnaire"?code:""});
+    blankForm();renderChrome();
+    flash("Bienvenue, "+name+" !");
+    go(role==="gestionnaire"?"suivi":"demande");
+  };
+  if(role!=="gestionnaire"){finish();return}
+  if(sheetsOn()){
+    msg.textContent="Vérification du code auprès de Google Sheets…";
+    api("verify",{code:code}).then(finish).catch(()=>{
+      msg.className="msg err";
+      msg.textContent="Code gestionnaire refusé par le classeur. Vérifiez le code défini dans le script (CODE_GESTIONNAIRE).";
+    });
+  }else if(code!==CODE_GESTIONNAIRE){
+    msg.className="msg err";msg.textContent="Code gestionnaire incorrect.";
+  }else finish();
 });
 
 /* ================= NOUVELLE DEMANDE ================= */
@@ -514,13 +594,23 @@ $("reqForm").addEventListener("submit",ev=>{
   const lines=[...$("lines").children].map(r=>r._get()).filter(l=>l.designation||l.qty);
   if(!teacher||!date||!option){msg.className="msg err";msg.textContent="Renseignez le nom, la date et l'option.";return}
   if(!lines.length||lines.some(l=>!l.designation||!(l.qty>0))){msg.className="msg err";msg.textContent="Chaque article doit avoir une désignation et une quantité supérieure à 0.";return}
-  const list=getRequests();
-  list.push({id:uid(),owner:s.name,teacher,date,option,seance:$("f-seance").value.trim(),
-    note:$("f-note").value.trim(),response:"",lines,status:"nouvelle",createdAt:Date.now()});
-  saveRequests(list);
-  msg.className="msg ok";msg.textContent="✅ Demande envoyée. Suivez-la dans « Mes demandes ».";
-  resetReqForm();
-  flash("Demande envoyée !");
+  const req={id:uid(),owner:s.name,teacher,date,option,seance:$("f-seance").value.trim(),
+    note:$("f-note").value.trim(),response:"",lines,status:"nouvelle",createdAt:Date.now()};
+  const saveLocal=()=>saveRequests(getRequests().concat([req]));
+  const done=()=>{
+    msg.className="msg ok";
+    msg.textContent=sheetsOn()?"✅ Demande envoyée et enregistrée dans Google Sheets. Suivez-la dans « Mes demandes ».":"✅ Demande envoyée. Suivez-la dans « Mes demandes ».";
+    resetReqForm();flash("Demande envoyée !");
+  };
+  if(sheetsOn()){
+    msg.className="msg";msg.textContent="Envoi vers Google Sheets…";
+    api("submit",{request:req}).then(()=>{saveLocal();done()})
+      .catch(e=>{
+        msg.className="msg err";
+        msg.textContent="❌ Envoi impossible ("+e.message+"). La demande n'a pas été enregistrée : réessayez, ou cliquez sur « Enregistrer le brouillon ».";
+        flash("Échec de l'envoi vers Google Sheets.",false);
+      });
+  }else{saveLocal();done()}
 });
 
 /* ================= MES DEMANDES ================= */
@@ -541,11 +631,13 @@ function renderMine(){
         h("button",{type:"button",onclick:()=>reprendreReq(r.id)},"Reprendre"),
         r.status==="nouvelle"?h("button",{type:"button",class:"danger",onclick:()=>cancelReq(r.id)},"Annuler"):null)))))));
 }
-function cancelReq(id){
-  const list=getRequests();
+async function cancelReq(id){
   const s=getSession();
-  const i=list.findIndex(x=>x.id===id&&x.owner===s.name&&x.status==="nouvelle");
-  if(i>=0){list.splice(i,1);saveRequests(list);renderMine();flash("Demande annulée.")}
+  try{
+    if(sheetsOn())await api("cancel",{ref:id,owner:s?s.name:""});
+    saveRequests(getRequests().filter(x=>x.id!==id));
+    renderMine();flash("Demande annulée.");
+  }catch(e){flash("Annulation impossible : "+e.message,false)}
 }
 
 /* ================= SUIVI GESTIONNAIRE ================= */
@@ -575,17 +667,21 @@ function editResponse(id,cell){
   const ta=h("textarea",{placeholder:"Ex. : disponible à partir de lundi, motif du refus, consigne de retrait…","aria-label":"Réponse au demandeur"});
   ta.value=r.response||"";
   const btns=h("div",{class:"row",style:"margin-top:6px"},
-    h("button",{type:"button",class:"primary",onclick:()=>{
-      const list=getRequests();const x=list.find(y=>y.id===id);
-      if(x){x.response=ta.value.trim();x.responseAt=Date.now();saveRequests(list)}
-      setMgrMsg(true,ta.value.trim()?"Réponse enregistrée : l'enseignant la verra dans « Mes demandes ».":"Réponse effacée.");
-      renderSuivi();
+    h("button",{type:"button",class:"primary",onclick:async()=>{
+      try{
+        if(sheetsOn())await api("respond",{ref:id,response:ta.value.trim(),code:(getSession()||{}).code||""});
+        const list=getRequests();const x=list.find(y=>y.id===id);
+        if(x){x.response=ta.value.trim();x.responseAt=Date.now();saveRequests(list)}
+        setMgrMsg(true,ta.value.trim()?"Réponse enregistrée : l'enseignant la verra dans « Mes demandes ».":"Réponse effacée.");
+        renderSuivi();
+      }catch(e){flash("Réponse non enregistrée : "+e.message,false)}
     }},"Enregistrer"),
     h("button",{type:"button",onclick:()=>renderSuivi()},"Annuler"));
   cell.replaceChildren(ta,btns);
   ta.focus();
 }
 function renderSuivi(){
+  $("seedBtn").hidden=sheetsOn();
   fillSelects();
   const rows=filtered();
   $("count").textContent=rows.length+" demande(s)";
@@ -616,13 +712,21 @@ function renderSuivi(){
         h("td",null,del));
     }))));
 }
-function setStatus(id,val){
-  const list=getRequests();const r=list.find(x=>x.id===id);
-  if(r){r.status=val;saveRequests(list);setMgrMsg(true,"Statut mis à jour : "+sLabel(val)+".")}
+async function setStatus(id,val){
+  const s=getSession()||{};
+  try{
+    if(sheetsOn())await api("setStatus",{ref:id,status:val,code:s.code||""});
+    const list=getRequests();const r=list.find(x=>x.id===id);
+    if(r){r.status=val;saveRequests(list)}
+    setMgrMsg(true,"Statut mis à jour : "+sLabel(val)+".");
+  }catch(e){flash("Mise à jour impossible : "+e.message,false);renderSuivi()}
 }
-function delReq(id){
-  const list=getRequests();const i=list.findIndex(x=>x.id===id);
-  if(i>=0){list.splice(i,1);saveRequests(list);renderSuivi();setMgrMsg(true,"Demande supprimée.")}
+async function delReq(id){
+  try{
+    if(sheetsOn())await api("delete",{ref:id,code:(getSession()||{}).code||""});
+    saveRequests(getRequests().filter(x=>x.id!==id));
+    renderSuivi();setMgrMsg(true,"Demande supprimée.");
+  }catch(e){flash("Suppression impossible : "+e.message,false)}
 }
 ["q","fs","fo","fd1","fd2"].forEach(i=>{
   $(i).addEventListener("input",()=>{confirmId=null;renderSuivi()});
@@ -702,11 +806,69 @@ function exportCsvRequests(rows){
   setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 
+/* ================= GOOGLE SHEETS (page de configuration) ================= */
+function renderConfig(){
+  $("f-sheeturl").value=sheetUrl();
+  updateSheetStatus();
+  const m=$("sheetMsg");m.className="msg";m.textContent="";
+}
+function updateSheetStatus(){
+  const el=$("sheetStatus");
+  const saved=String(localStorage.getItem(LS_SHEET_URL)||"").trim();
+  if(sheetsOn()){
+    el.className="msg ok";
+    el.textContent="🔗 Connecté à Google Sheets — les demandes sont enregistrées dans votre classeur."
+      +(saved?"":" (URL préconfigurée dans le portail)")
+      +(lastSyncOk?" Dernière synchronisation : "+fmtDateTime(lastSyncOk)+".":"");
+  }else{
+    el.className="msg";
+    el.textContent="Mode navigateur : les demandes sont enregistrées uniquement dans ce navigateur.";
+  }
+}
+$("sheetSave").onclick=async()=>{
+  const v=$("f-sheeturl").value.trim();
+  const m=$("sheetMsg");m.className="msg";m.textContent="";
+  if(!v){m.className="msg err";m.textContent="Collez l'URL de déploiement du script (elle se termine par /exec).";return}
+  localStorage.setItem(LS_SHEET_URL,v);
+  m.textContent="Test de la connexion…";
+  try{
+    await api("ping");
+    m.className="msg ok";
+    m.textContent="✅ Connexion réussie : le portail est relié à votre classeur. L'onglet « Demandes » sera créé automatiquement à la première demande.";
+    updateSheetStatus();
+    refreshRequests(true);
+  }catch(e){
+    m.className="msg err";
+    m.textContent="❌ Test échoué ("+e.message+") : vérifiez que le déploiement est en accès « Tout le monde » et que l'URL se termine par /exec.";
+  }
+};
+$("sheetClear").onclick=()=>{
+  localStorage.removeItem(LS_SHEET_URL);
+  $("f-sheeturl").value=sheetUrl();
+  updateSheetStatus();
+  const m=$("sheetMsg");m.className="msg";
+  m.textContent=SHEET_URL_DEFAUT?"Portail rétabli sur l'URL préconfigurée dans le code.":"Portail dissocié : retour au stockage dans ce navigateur.";
+};
+$("sheetRefresh").onclick=async()=>{
+  const m=$("sheetMsg");
+  if(!sheetsOn()){m.className="msg err";m.textContent="Aucune URL configurée.";return}
+  m.className="msg";m.textContent="Synchronisation…";
+  try{
+    const j=await api("list");
+    saveRequests(j.requests||[]);
+    syncWarned=false;
+    m.className="msg ok";
+    m.textContent="✅ "+(j.requests||[]).length+" demande(s) chargée(s) depuis Google Sheets.";
+    updateSheetStatus();
+  }catch(e){m.className="msg err";m.textContent="❌ "+e.message}
+};
+
 /* ================= Démarrage ================= */
 $("navLogout").addEventListener("click",logout);
 window.addEventListener("hashchange",route);
 renderChrome();
 route();
+if(sheetsOn())refreshRequests(true);
 </script>
 </body>
 </html>
