@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Demandes de matériel – Centre de simulation et laboratoire</title>
-<meta name="description" content="Portail de demandes de matériel, consommables et réactifs – version de test autonome.">
+<meta name="description" content="Portail de demandes de matériel, consommables et réactifs – avec brouillons, reprise de demandes et réponses du gestionnaire.">
 <style>
 :root{
   --bg:#f5f7f8;--card:#fff;--ink:#16252b;--muted:#5b6b72;--line:#dbe3e6;
@@ -59,6 +59,10 @@ textarea{min-height:64px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .msg{margin:10px 0 0;font-size:14px}
 .msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
+.alerte{display:flex;gap:10px;align-items:flex-start;background:#fff6e0;border:1px solid #e3c27e;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px;color:#5f4a00}
+.alerte .ico{font-size:20px;line-height:1.3}
+@media (prefers-color-scheme:dark){.alerte{background:#2e2610;border-color:#57481d;color:#ecd9a6}}
+.resp{background:var(--brand-l);border-radius:8px;padding:6px 9px;font-size:13px;margin-top:6px;white-space:pre-wrap}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -107,18 +111,19 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
   <section class="page" id="p-accueil">
     <div class="hero">
       <h2>Bienvenue sur le portail des demandes de matériel</h2>
-      <p>Enseignants : envoyez vos besoins en matériel, consommables et réactifs. Gestionnaires : suivez les demandes et préparez les récapitulatifs.</p>
+      <p>Enseignants : envoyez vos besoins en matériel, consommables et réactifs, reprenez un brouillon ou une demande passée. Gestionnaires : suivez les demandes, répondez et préparez les récapitulatifs.</p>
     </div>
     <h2 style="font-size:17px">Comment ça marche ?</h2>
     <div class="steps">
-      <div class="step"><strong>Connectez-vous</strong><p class="muted">Indiquez votre nom. Les gestionnaires utilisent le code dédié (démo : GEST-2025).</p></div>
+      <div class="step"><strong>Connectez-vous</strong><p class="muted">Indiquez votre nom.</p></div>
       <div class="step"><strong>Décrivez vos besoins</strong><p class="muted">Date de la séance, option, articles avec quantités et unités.</p></div>
-      <div class="step"><strong>Suivez la préparation</strong><p class="muted">Nouvelle → En préparation → Prête (ou Refusée).</p></div>
+      <div class="step"><strong>Reprenez à tout moment</strong><p class="muted">Le formulaire s'enregistre en brouillon : quittez la page, retrouvez-le au retour. « Reprendre » recopie aussi une demande déjà envoyée.</p></div>
+      <div class="step"><strong>Suivez la préparation</strong><p class="muted">Nouvelle → En préparation → Prête (ou Refusée), avec la réponse du gestionnaire.</p></div>
     </div>
     <div class="cards">
       <div class="card">
         <h3>👨‍🏫 Vous êtes enseignant</h3>
-        <p>Envoyez une demande pour votre séance et suivez son statut.</p>
+        <p>Envoyez une demande pour votre séance, reprenez un brouillon ou une demande passée, et suivez son statut.</p>
         <div class="row">
           <a class="btn primary" href="#/demande">Nouvelle demande</a>
           <a class="btn" href="#/mes">Mes demandes</a>
@@ -126,7 +131,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
       </div>
       <div class="card">
         <h3>🗂️ Vous êtes gestionnaire</h3>
-        <p>Traitez les demandes, changez leur statut et exportez en CSV.</p>
+        <p>Traitez les demandes, répondez aux demandeurs, changez leur statut et exportez en CSV.</p>
         <div class="row">
           <a class="btn primary" href="#/suivi">Suivi des demandes</a>
           <a class="btn" href="#/recap">Récapitulatif</a>
@@ -143,7 +148,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
         <p class="muted">Une demande ne peut être annulée qu'au statut « Nouvelle ».</p>
       </div>
     </div>
-    <div class="notice">ℹ️ Version de test : les données sont enregistrées <strong>dans ce navigateur</strong> (localStorage). Code gestionnaire de démonstration : <strong>GEST-2025</strong>.</div>
+    <div class="notice">ℹ️ Version de test : les données sont enregistrées <strong>dans ce navigateur</strong> (localStorage).<br>🆕 Brouillon automatique du formulaire, reprise d'une demande passée (bouton « Reprendre » dans Mes demandes) et réponse du gestionnaire.</div>
   </section>
 
   <!-- ================= CONNEXION ================= -->
@@ -166,7 +171,6 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
       </div>
       <div class="row"><button class="primary" type="submit">Se connecter</button></div>
       <p class="msg" id="loginMsg" role="status"></p>
-      <p class="muted" style="font-size:12px">Démo : code gestionnaire = GEST-2025</p>
     </form>
   </section>
 
@@ -174,14 +178,16 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
   <section class="page" id="p-demande" hidden>
     <form id="reqForm" class="card" novalidate>
       <h2>Nouvelle demande</h2>
-    <div class="alerte">
-      <span class="ico">⏰</span>
-      <div>
-        <strong>Règle importante — délai de dépôt :</strong>
-        les demandes de matériel, consommables et réactifs doivent être mises en ligne
-        dans un <strong>délai maximum de 3 jours</strong> avant la date de la séance.
+      <div id="repriseBar" class="notice" hidden></div>
+      <div id="draftBar" class="notice" hidden></div>
+      <div class="alerte">
+        <span class="ico">⏰</span>
+        <div>
+          <strong>Règle importante — délai de dépôt :</strong>
+          les demandes de matériel, consommables et réactifs doivent être mises en ligne
+          dans un <strong>délai maximum de 3 jours</strong> avant la date de la séance.
+        </div>
       </div>
-    </div>
       <div class="grid">
         <div><label for="f-teacher">Nom de l'enseignant *</label><input id="f-teacher" required></div>
         <div><label for="f-date">Date de la séance / besoin *</label><input id="f-date" type="date" required></div>
@@ -199,6 +205,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
       </div>
       <div class="row" style="margin-top:14px">
         <button class="primary" type="submit">Envoyer la demande</button>
+        <button type="button" id="saveDraftBtn">Enregistrer le brouillon</button>
         <button type="button" id="resetReq">Réinitialiser</button>
       </div>
       <p class="msg" id="formMsg" role="status"></p>
@@ -209,6 +216,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
   <section class="page" id="p-mes" hidden>
     <div class="card">
       <h2>Mes demandes</h2>
+      <p class="muted" style="margin:0 0 10px">💡 « Reprendre » recopie une demande dans le formulaire « Nouvelle demande » : ajustez la date, les quantités… puis renvoyez-la comme une nouvelle demande. La réponse du gestionnaire, s'il y en a une, apparaît sous le statut.</p>
       <div class="tablewrap" id="mineWrap"></div>
     </div>
   </section>
@@ -262,9 +270,9 @@ const CODE_GESTIONNAIRE="GEST-2025";
 const STATUSES=[["nouvelle","Nouvelle"],["encours","En préparation"],["prete","Prête"],["refusee","Refusée"]];
 const TYPES=["Matériel","Consommable","Réactif"];
 const UNITS=["unité(s)","boîte(s)","paquet(s)","flacon(s)","mL","L","g","kg","kit(s)"];
-const OPTIONS=["Soins infirmiers","Sage-femme","Kinésithérapie","Technicien de laboratoire","Imagerie médicale","Pharmacie","Anesthésie-réanimation","Autre"];
+const OPTIONS=["Soins infirmiers","Sage-femme","Kinésithérapie","Technicien de laboratoire","Technicien de Radio","Pharmacie","Anesthésie-réanimation","Autre"];
 
-const LS_REQ="csl_requests_v1",LS_SESSION="csl_session_v1";
+const LS_REQ="csl_requests_v1",LS_SESSION="csl_session_v1",LS_DRAFT="csl_draft_v1";
 const PAGES=["accueil","connexion","demande","mes","suivi","recap"];
 const $=id=>document.getElementById(id);
 const sLabel=k=>(STATUSES.find(s=>s[0]===k)||[,k])[1];
@@ -283,6 +291,7 @@ function h(tag,attrs,...kids){
 }
 const fmtDate=s=>{if(!s)return"";const[a,b,c]=s.split("-");return c+"/"+b+"/"+a};
 const fmtTs=t=>{try{return new Date(t).toLocaleDateString("fr-FR")}catch(e){return""}};
+const fmtDateTime=t=>{try{return new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}catch(e){return""}};
 const uid=()=>"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ==== Stockage (localStorage) ==== */
@@ -290,7 +299,17 @@ function getRequests(){try{return JSON.parse(localStorage.getItem(LS_REQ))||[]}c
 function saveRequests(list){localStorage.setItem(LS_REQ,JSON.stringify(list))}
 function getSession(){try{return JSON.parse(localStorage.getItem(LS_SESSION))}catch(e){return null}}
 function setSession(s){localStorage.setItem(LS_SESSION,JSON.stringify(s))}
-function logout(){localStorage.removeItem(LS_SESSION);renderChrome();go("accueil")}
+function getDraft(){try{return JSON.parse(localStorage.getItem(LS_DRAFT))||null}catch(e){return null}}
+function setDraft(d){localStorage.setItem(LS_DRAFT,JSON.stringify(d))}
+function clearDraft(){localStorage.removeItem(LS_DRAFT)}
+function logout(){
+  localStorage.removeItem(LS_SESSION);
+  pendingReprise=null;
+  blankForm();
+  $("loginForm").reset();
+  $("codeWrap").hidden=true;
+  renderChrome();go("accueil");
+}
 function isManager(){const s=getSession();return!!(s&&s.role==="gestionnaire")}
 
 /* ==== Notifications ==== */
@@ -354,7 +373,7 @@ function renderConnexion(){
 document.querySelectorAll('input[name="role"]').forEach(r=>r.addEventListener("change",()=>{
   $("codeWrap").hidden=document.querySelector('input[name="role"]:checked').value!=="gestionnaire";
 }));
- $("loginForm").addEventListener("submit",ev=>{
+$("loginForm").addEventListener("submit",ev=>{
   ev.preventDefault();
   const msg=$("loginMsg");msg.className="msg";msg.textContent="";
   const name=$("f-name").value.trim();
@@ -364,17 +383,21 @@ document.querySelectorAll('input[name="role"]').forEach(r=>r.addEventListener("c
     msg.className="msg err";msg.textContent="Code gestionnaire incorrect.";return;
   }
   setSession({name,role});
+  blankForm();
   renderChrome();
   flash("Bienvenue, "+name+" !");
   go(role==="gestionnaire"?"suivi":"demande");
 });
 
 /* ================= NOUVELLE DEMANDE ================= */
-function makeLine(){
+function makeLine(pre){
+  pre=pre||{};
   const type=h("select",{"aria-label":"Type"},TYPES.map(t=>h("option",{value:t},t)));
-  const des=h("input",{placeholder:"Désignation (ex. Cathéter 20G, NaCl 0,9 %)","aria-label":"Désignation"});
-  const qty=h("input",{type:"number",min:"0.01",step:"any",placeholder:"Qté","aria-label":"Quantité"});
+  if(TYPES.includes(pre.type))type.value=pre.type;
+  const des=h("input",{placeholder:"Désignation (ex. Cathéter 20G, NaCl 0,9 %)","aria-label":"Désignation",value:pre.designation||""});
+  const qty=h("input",{type:"number",min:"0.01",step:"any",placeholder:"Qté","aria-label":"Quantité",value:pre.qty||""});
   const unit=h("select",{"aria-label":"Unité"},UNITS.map(u=>h("option",{value:u},u)));
+  if(UNITS.includes(pre.unit))unit.value=pre.unit;
   const del=h("button",{type:"button",class:"danger","aria-label":"Supprimer la ligne",onclick:()=>{if($("lines").children.length>1)row.remove()}},"✕");
   const row=h("div",{class:"line"},
     h("div",null,h("div",{class:"lbl"},"Type"),type),
@@ -385,21 +408,105 @@ function makeLine(){
   row._get=()=>({type:type.value,designation:des.value.trim(),qty:Number(qty.value),unit:unit.value});
   return row;
 }
-function resetReqForm(){
+function blankForm(){
+  hideBars();
   $("reqForm").reset();
   const s=getSession();
   if(s)$("f-teacher").value=s.name;
   $("lines").replaceChildren(makeLine());
+}
+function resetReqForm(){
+  clearDraft();
+  pendingReprise=null;
+  blankForm();
+}
+
+/* ---- Brouillon (sauvegarde automatique + reprise) ---- */
+let draftTimer=null;
+function collectForm(){
+  return{
+    teacher:$("f-teacher").value.trim(),date:$("f-date").value,option:$("f-option").value.trim(),
+    seance:$("f-seance").value.trim(),note:$("f-note").value.trim(),
+    lines:[...$("lines").children].map(r=>r._get())
+  };
+}
+function formHasContent(f){
+  return!!(f.teacher||f.date||f.option||f.seance||f.note||f.lines.some(l=>l.designation||l.qty>0));
+}
+function saveDraft(silent){
+  const s=getSession();if(!s)return;
+  const f=collectForm();
+  if(!formHasContent(f)){clearDraft();if(!silent)flash("Le formulaire est vide : rien à enregistrer.",false);return}
+  setDraft({owner:s.name,savedAt:Date.now(),teacher:f.teacher,date:f.date,option:f.option,seance:f.seance,note:f.note,lines:f.lines});
+  if(!silent)flash("Brouillon enregistré. Vous pourrez le reprendre plus tard.");
+}
+function autoSaveDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>saveDraft(true),400)}
+function applyDraft(){
+  const d=getDraft();if(!d)return false;
+  $("f-teacher").value=d.teacher||"";
+  $("f-date").value=d.date||"";
+  $("f-option").value=d.option||"";
+  $("f-seance").value=d.seance||"";
+  $("f-note").value=d.note||"";
+  const ls=(Array.isArray(d.lines)&&d.lines.length)?d.lines:[{}];
+  $("lines").replaceChildren(...ls.map(l=>makeLine(l)));
+  return true;
+}
+
+/* ---- Reprise d'une demande déjà envoyée ---- */
+let pendingReprise=null;
+function reprendreReq(id){
+  const s=getSession();
+  const r=getRequests().find(x=>x.id===id&&x.owner===s.name);
+  if(!r)return;
+  pendingReprise={from:fmtTs(r.createdAt),teacher:r.teacher,date:r.date,option:r.option,
+    seance:r.seance||"",note:r.note||"",lines:r.lines||[]};
+  go("demande");
+}
+
+/* ---- Bandeaux d'information ---- */
+function hideBars(){$("draftBar").hidden=true;$("repriseBar").hidden=true}
+function freshStart(){resetReqForm();flash("Formulaire réinitialisé.")}
+function showDraftBar(){
+  const d=getDraft();if(!d)return;
+  const b=$("draftBar");
+  b.replaceChildren("📝 Brouillon rechargé (enregistré le "+fmtDateTime(d.savedAt)+"). Il reste disponible tant que vous ne l'effacez pas. ",
+    h("button",{type:"button",onclick:freshStart},"Partir de zéro"));
+  b.hidden=false;
+}
+function showRepriseBar(p){
+  const b=$("repriseBar");
+  b.replaceChildren("🔁 Vous reprenez la demande envoyée le "+p.from+" : son contenu a été recopié ci-dessous. À l'envoi, une nouvelle demande sera créée. ",
+    h("button",{type:"button",onclick:freshStart},"Partir de zéro"));
+  b.hidden=false;
 }
 function onEnterDemande(){
   $("opts").replaceChildren(...OPTIONS.map(o=>h("option",{value:o},o)));
   const s=getSession();
   if(s&&!$("f-teacher").value)$("f-teacher").value=s.name;
   if(!$("lines").children.length)$("lines").replaceChildren(makeLine());
+  hideBars();
+  if(pendingReprise){
+    const p=pendingReprise;pendingReprise=null;
+    $("f-teacher").value=p.teacher||(s?s.name:"");
+    $("f-date").value=p.date||"";
+    $("f-option").value=p.option||"";
+    $("f-seance").value=p.seance;
+    $("f-note").value=p.note;
+    $("lines").replaceChildren(...(p.lines.length?p.lines:[{}]).map(l=>makeLine(l)));
+    clearDraft();
+    showRepriseBar(p);
+  }else{
+    const d=getDraft();
+    if(d&&s&&d.owner===s.name&&applyDraft())showDraftBar();
+  }
 }
- $("addLine").onclick=()=>$("lines").append(makeLine());
- $("resetReq").onclick=resetReqForm;
- $("reqForm").addEventListener("submit",ev=>{
+$("addLine").onclick=()=>$("lines").append(makeLine());
+$("resetReq").onclick=resetReqForm;
+$("saveDraftBtn").onclick=()=>saveDraft(false);
+$("reqForm").addEventListener("input",autoSaveDraft);
+$("reqForm").addEventListener("change",autoSaveDraft);
+$("reqForm").addEventListener("submit",ev=>{
   ev.preventDefault();
   const s=getSession();if(!s)return;
   const msg=$("formMsg");msg.className="msg";msg.textContent="";
@@ -409,7 +516,7 @@ function onEnterDemande(){
   if(!lines.length||lines.some(l=>!l.designation||!(l.qty>0))){msg.className="msg err";msg.textContent="Chaque article doit avoir une désignation et une quantité supérieure à 0.";return}
   const list=getRequests();
   list.push({id:uid(),owner:s.name,teacher,date,option,seance:$("f-seance").value.trim(),
-    note:$("f-note").value.trim(),lines,status:"nouvelle",createdAt:Date.now()});
+    note:$("f-note").value.trim(),response:"",lines,status:"nouvelle",createdAt:Date.now()});
   saveRequests(list);
   msg.className="msg ok";msg.textContent="✅ Demande envoyée. Suivez-la dans « Mes demandes ».";
   resetReqForm();
@@ -423,14 +530,16 @@ function renderMine(){
   const w=$("mineWrap");
   if(!rows.length){w.replaceChildren(emptyBox("Aucune demande pour le moment."));return}
   w.replaceChildren(h("table",null,
-    h("thead",null,h("tr",null,["Envoyée le","Date du besoin","Option","Articles","Statut",""].map(t=>h("th",null,t)))),
+    h("thead",null,h("tr",null,["Envoyée le","Date du besoin","Option","Articles","Statut","Actions"].map(t=>h("th",null,t)))),
     h("tbody",null,rows.map(r=>h("tr",null,
       h("td",null,fmtTs(r.createdAt)),
       h("td",null,fmtDate(r.date)),
       h("td",null,r.option,r.seance?h("div",{class:"muted"},r.seance):null),
       h("td",null,itemsList(r.lines),r.note?h("div",{class:"muted"},"Remarque : "+r.note):null),
-      h("td",null,badge(r.status)),
-      h("td",null,r.status==="nouvelle"?h("button",{class:"danger",onclick:()=>cancelReq(r.id)},"Annuler"):null))))));
+      h("td",null,badge(r.status),r.response?h("div",{class:"resp"},"💬 Réponse du gestionnaire : "+r.response):null),
+      h("td",null,h("div",{class:"row"},
+        h("button",{type:"button",onclick:()=>reprendreReq(r.id)},"Reprendre"),
+        r.status==="nouvelle"?h("button",{type:"button",class:"danger",onclick:()=>cancelReq(r.id)},"Annuler"):null)))))));
 }
 function cancelReq(id){
   const list=getRequests();
@@ -461,6 +570,21 @@ function filtered(){
     return true;
   });
 }
+function editResponse(id,cell){
+  const r=getRequests().find(x=>x.id===id);if(!r)return;
+  const ta=h("textarea",{placeholder:"Ex. : disponible à partir de lundi, motif du refus, consigne de retrait…","aria-label":"Réponse au demandeur"});
+  ta.value=r.response||"";
+  const btns=h("div",{class:"row",style:"margin-top:6px"},
+    h("button",{type:"button",class:"primary",onclick:()=>{
+      const list=getRequests();const x=list.find(y=>y.id===id);
+      if(x){x.response=ta.value.trim();x.responseAt=Date.now();saveRequests(list)}
+      setMgrMsg(true,ta.value.trim()?"Réponse enregistrée : l'enseignant la verra dans « Mes demandes ».":"Réponse effacée.");
+      renderSuivi();
+    }},"Enregistrer"),
+    h("button",{type:"button",onclick:()=>renderSuivi()},"Annuler"));
+  cell.replaceChildren(ta,btns);
+  ta.focus();
+}
 function renderSuivi(){
   fillSelects();
   const rows=filtered();
@@ -468,22 +592,27 @@ function renderSuivi(){
   const w=$("mgrWrap");
   if(!rows.length){w.replaceChildren(emptyBox("Aucune demande ne correspond."));return}
   w.replaceChildren(h("table",null,
-    h("thead",null,h("tr",null,["Date du besoin","Enseignant","Option","Articles","Statut",""].map(t=>h("th",null,t)))),
+    h("thead",null,h("tr",null,["Date du besoin","Enseignant","Option","Articles","Statut","Réponse",""].map(t=>h("th",null,t)))),
     h("tbody",null,rows.map(r=>{
       const sel=h("select",{"aria-label":"Statut",onchange:e=>setStatus(r.id,e.target.value)},
         STATUSES.map(s=>h("option",{value:s[0],selected:s[0]===r.status},s[1])));
       sel.value=r.status;
       const del=confirmId===r.id
         ?h("span",null,
-            h("button",{class:"danger",onclick:()=>{confirmId=null;delReq(r.id)}},"Confirmer"),
-            h("button",{onclick:()=>{confirmId=null;renderSuivi()}},"Non"))
-        :h("button",{class:"danger","aria-label":"Supprimer",onclick:()=>{confirmId=r.id;renderSuivi()}},"Supprimer");
+            h("button",{type:"button",class:"danger",onclick:()=>{confirmId=null;delReq(r.id)}},"Confirmer"),
+            h("button",{type:"button",onclick:()=>{confirmId=null;renderSuivi()}},"Non"))
+        :h("button",{type:"button",class:"danger","aria-label":"Supprimer",onclick:()=>{confirmId=r.id;renderSuivi()}},"Supprimer");
+      const respTd=h("td",null,
+        r.response?h("div",{class:"resp"},r.response):h("span",{class:"muted"},"—"));
+      respTd.append(h("div",{class:"row"},
+        h("button",{type:"button",onclick:()=>editResponse(r.id,respTd)},r.response?"Modifier":"Répondre")));
       return h("tr",null,
         h("td",null,fmtDate(r.date),h("div",{class:"muted"},"envoyée le "+fmtTs(r.createdAt))),
         h("td",null,r.teacher),
         h("td",null,r.option,r.seance?h("div",{class:"muted"},r.seance):null),
         h("td",null,itemsList(r.lines),r.note?h("div",{class:"muted"},"Remarque : "+r.note):null),
         h("td",null,sel),
+        respTd,
         h("td",null,del));
     }))));
 }
@@ -499,26 +628,29 @@ function delReq(id){
   $(i).addEventListener("input",()=>{confirmId=null;renderSuivi()});
   $(i).addEventListener("change",()=>{confirmId=null;renderSuivi()});
 });
- $("csvBtn").onclick=()=>{
+$("csvBtn").onclick=()=>{
   exportCsvRequests(filtered());
   setMgrMsg(true,"Export CSV téléchargé.");
 };
- $("seedBtn").onclick=()=>{
+$("seedBtn").onclick=()=>{
   if(allSorted().length){setMgrMsg(false,"Des demandes existent déjà : jeu de démonstration non chargé.");return}
   const d=n=>{const t=new Date();t.setDate(t.getDate()+n);return t.toISOString().slice(0,10)};
-  const mk=(teacher,option,seance,date,status,lines,note)=>({id:uid(),owner:teacher,teacher,option,seance,date,status,lines,note:note||"",createdAt:Date.now()-Math.floor(Math.random()*1e7)});
+  const mk=(teacher,option,seance,date,status,lines,note,response)=>({id:uid(),owner:teacher,teacher,option,seance,date,status,lines,note:note||"",response:response||"",createdAt:Date.now()-Math.floor(Math.random()*1e7)});
   saveRequests([
     mk("A. Benali","Soins infirmiers","Pose de voie veineuse",d(2),"nouvelle",
       [{type:"Matériel",designation:"Cathéter 20G",qty:10,unit:"unité(s)"},
        {type:"Consommable",designation:"Compresses stériles",qty:2,unit:"paquet(s)"}]),
     mk("M. Haddad","Anesthésie-réanimation","Intubation",d(3),"encours",
       [{type:"Matériel",designation:"Laryngoscope + lame Mac 3",qty:2,unit:"kit(s)"},
-       {type:"Consommable",designation:"Sonde d'intubation 7,5",qty:4,unit:"unité(s)"}],"Vérifier les piles"),
+       {type:"Consommable",designation:"Sonde d'intubation 7,5",qty:4,unit:"unité(s)"}],"Vérifier les piles",
+      "Préparation en cours : retrait possible dès 16 h au magasin."),
     mk("S. Kaci","Technicien de laboratoire","Coloration de Gram",d(1),"prete",
       [{type:"Réactif",designation:"Violet de gentiane",qty:250,unit:"mL"},
-       {type:"Consommable",designation:"Lames porte-objets",qty:3,unit:"boîte(s)"}]),
+       {type:"Consommable",designation:"Lames porte-objets",qty:3,unit:"boîte(s)"}],"",
+      "Colis prêt, à retirer au magasin avant 17 h."),
     mk("L. Moreau","Sage-femme","Surveillance fœtale",d(5),"refusee",
-      [{type:"Matériel",designation:"Cardiotocographe (réservation)",qty:1,unit:"unité(s)"}],"Déjà affecté au bloc ce jour-là"),
+      [{type:"Matériel",designation:"Cardiotocographe (réservation)",qty:1,unit:"unité(s)"}],"",
+      "Cardiotocographe déjà affecté au bloc ce jour-là. Merci de choisir une autre date."),
     mk("A. Benali","Soins infirmiers","Pansements",d(7),"nouvelle",
       [{type:"Consommable",designation:"Sérum physiologique 0,9 %",qty:20,unit:"flacon(s)"}])
   ]);
@@ -546,7 +678,7 @@ function renderRecap(){
     :emptyBox("Rien à préparer."));
   return list;
 }
- $("recapCsvBtn").onclick=()=>{
+$("recapCsvBtn").onclick=()=>{
   const list=renderRecap();
   const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const lines=["Type;Article;Quantité;Unité;Nb de demandes".split(";").map(esc).join(";")];
@@ -560,10 +692,10 @@ function renderRecap(){
 /* ================= EXPORT CSV (demandes) ================= */
 function exportCsvRequests(rows){
   const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const head=["Date du besoin","Enseignant","Option","Séance","Type","Désignation","Quantité","Unité","Statut","Remarques","Envoyée le"];
+  const head=["Date du besoin","Enseignant","Option","Séance","Type","Désignation","Quantité","Unité","Statut","Remarques","Réponse du gestionnaire","Envoyée le"];
   const lines=[head.map(esc).join(";")];
   for(const r of rows)for(const l of (r.lines||[]))
-    lines.push([fmtDate(r.date),r.teacher,r.option,r.seance||"",l.type,l.designation,l.qty,l.unit,sLabel(r.status),r.note||"",fmtTs(r.createdAt)].map(esc).join(";"));
+    lines.push([fmtDate(r.date),r.teacher,r.option,r.seance||"",l.type,l.designation,l.qty,l.unit,sLabel(r.status),r.note||"",r.response||"",fmtTs(r.createdAt)].map(esc).join(";"));
   const url=URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));
   const a=h("a",{href:url,download:"demandes-materiel-"+new Date().toISOString().slice(0,10)+".csv"});
   document.body.append(a);a.click();a.remove();
@@ -571,7 +703,7 @@ function exportCsvRequests(rows){
 }
 
 /* ================= Démarrage ================= */
- $("navLogout").addEventListener("click",logout);
+$("navLogout").addEventListener("click",logout);
 window.addEventListener("hashchange",route);
 renderChrome();
 route();
