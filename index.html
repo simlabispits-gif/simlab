@@ -193,6 +193,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
         <div><label for="f-teacher">Nom de l'enseignant *</label><input id="f-teacher" required></div>
         <div><label for="f-date">Date de la séance / besoin *</label><input id="f-date" type="date" required></div>
         <div><label for="f-option">Option / filière *</label><input id="f-option" list="opts" placeholder="Choisir ou saisir" required><datalist id="opts"></datalist></div>
+        <div><label for="f-semester">Semestre</label><select id="f-semester"><option value="">—</option><option>S1</option><option>S3</option><option>S5</option></select></div>
         <div><label for="f-seance">Module / intitulé de la séance</label><input id="f-seance" placeholder="Ex. : Pose de voie veineuse"></div>
       </div>
       <div class="lines">
@@ -230,6 +231,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
         <div><label for="q">Recherche</label><input id="q" placeholder="Enseignant, article…"></div>
         <div><label for="fs">Statut</label><select id="fs"></select></div>
         <div><label for="fo">Option</label><select id="fo"></select></div>
+        <div><label for="fsem">Semestre</label><select id="fsem"></select></div>
         <div><label for="fd1">Du</label><input type="date" id="fd1"></div>
         <div><label for="fd2">Au</label><input type="date" id="fd2"></div>
       </div>
@@ -291,7 +293,8 @@ const CODE_GESTIONNAIRE="GEST-2025"; /* utilisé uniquement si le portail n'est 
 const STATUSES=[["nouvelle","Nouvelle"],["encours","En préparation"],["prete","Prête"],["refusee","Refusée"]];
 const TYPES=["Matériel","Consommable","Réactif"];
 const UNITS=["unité(s)","boîte(s)","paquet(s)","flacon(s)","mL","L","g","kg","kit(s)"];
-const OPTIONS=["Soins infirmiers","Sage-femme","Kinésithérapie","Technicien de laboratoire","Imagerie médicale","Pharmacie","Anesthésie-réanimation","Autre"];
+const SEMESTERS=["S1","S3","S5"];
+const OPTIONS=["Infirmier polyvalent","Infirmier en anesthésie et réanimation","Infirmier en soins d'urgence et soins intensifs","Infirmier en santé mentale","Infirmier en néonatologie et pédiatrie","Infirmier de bloc opératoire","Infirmier en santé de famille et santé communautaire","Infirmier en gériatrie","Laboratoire","Radiologie","Santé de l'environnement","Statistiques sanitaires","Kinésithérapie","Psychomotricité","Orthoprothésie","Sage-femme","Assistant social","Master oncologie","Master urgentologie","Master pédagogie"];
 
 const LS_REQ="csl_requests_v1",LS_SESSION="csl_session_v1",LS_DRAFT="csl_draft_v1";
 const PAGES=["accueil","connexion","demande","mes","suivi","recap","config"];
@@ -511,7 +514,7 @@ let draftTimer=null;
 function collectForm(){
   return{
     teacher:$("f-teacher").value.trim(),date:$("f-date").value,option:$("f-option").value.trim(),
-    seance:$("f-seance").value.trim(),note:$("f-note").value.trim(),
+    semester:$("f-semester").value,seance:$("f-seance").value.trim(),note:$("f-note").value.trim(),
     lines:[...$("lines").children].map(r=>r._get())
   };
 }
@@ -531,6 +534,7 @@ function applyDraft(){
   $("f-teacher").value=d.teacher||"";
   $("f-date").value=d.date||"";
   $("f-option").value=d.option||"";
+  $("f-semester").value=d.semester||"";
   $("f-seance").value=d.seance||"";
   $("f-note").value=d.note||"";
   const ls=(Array.isArray(d.lines)&&d.lines.length)?d.lines:[{}];
@@ -545,7 +549,7 @@ function reprendreReq(id){
   const r=getRequests().find(x=>x.id===id&&x.owner===s.name);
   if(!r)return;
   pendingReprise={from:fmtTs(r.createdAt),teacher:r.teacher,date:r.date,option:r.option,
-    seance:r.seance||"",note:r.note||"",lines:r.lines||[]};
+    semester:r.semester||"",seance:r.seance||"",note:r.note||"",lines:r.lines||[]};
   go("demande");
 }
 
@@ -576,6 +580,7 @@ function onEnterDemande(){
     $("f-teacher").value=p.teacher||(s?s.name:"");
     $("f-date").value=p.date||"";
     $("f-option").value=p.option||"";
+    $("f-semester").value=p.semester||"";
     $("f-seance").value=p.seance;
     $("f-note").value=p.note;
     $("lines").replaceChildren(...(p.lines.length?p.lines:[{}]).map(l=>makeLine(l)));
@@ -595,11 +600,11 @@ $("reqForm").addEventListener("submit",ev=>{
   ev.preventDefault();
   const s=getSession();if(!s)return;
   const msg=$("formMsg");msg.className="msg";msg.textContent="";
-  const teacher=$("f-teacher").value.trim(),date=$("f-date").value,option=$("f-option").value.trim();
+  const teacher=$("f-teacher").value.trim(),date=$("f-date").value,option=$("f-option").value.trim(),semester=$("f-semester").value;
   const lines=[...$("lines").children].map(r=>r._get()).filter(l=>l.designation||l.qty);
   if(!teacher||!date||!option){msg.className="msg err";msg.textContent="Renseignez le nom, la date et l'option.";return}
   if(!lines.length||lines.some(l=>!l.designation||!(l.qty>0))){msg.className="msg err";msg.textContent="Chaque article doit avoir une désignation et une quantité supérieure à 0.";return}
-  const req={id:uid(),owner:s.name,teacher,date,option,seance:$("f-seance").value.trim(),
+  const req={id:uid(),owner:s.name,teacher,date,option,semester,seance:$("f-seance").value.trim(),
     note:$("f-note").value.trim(),response:"",lines,status:"nouvelle",createdAt:Date.now()};
   const saveLocal=()=>saveRequests(getRequests().concat([req]));
   const done=(txt)=>{
@@ -645,11 +650,12 @@ function renderMine(){
   const w=$("mineWrap");
   if(!rows.length){w.replaceChildren(emptyBox("Aucune demande pour le moment."));return}
   w.replaceChildren(h("table",null,
-    h("thead",null,h("tr",null,["Envoyée le","Date du besoin","Option","Articles","Statut","Actions"].map(t=>h("th",null,t)))),
+    h("thead",null,h("tr",null,["Envoyée le","Date du besoin","Option","Semestre","Articles","Statut","Actions"].map(t=>h("th",null,t)))),
     h("tbody",null,rows.map(r=>h("tr",null,
       h("td",null,fmtTs(r.createdAt)),
       h("td",null,fmtDate(r.date)),
       h("td",null,r.option,r.seance?h("div",{class:"muted"},r.seance):null),
+      h("td",null,r.semester?h("span",{class:"tag"},r.semester):h("span",{class:"muted"},"—")),
       h("td",null,itemsList(r.lines),r.note?h("div",{class:"muted"},"Remarque : "+r.note):null),
       h("td",null,badge(r.status),r.response?h("div",{class:"resp"},"💬 Réponse du gestionnaire : "+r.response):null),
       h("td",null,h("div",{class:"row"},
@@ -670,20 +676,23 @@ let confirmId=null;
 const allSorted=()=>getRequests().sort((a,b)=>(a.date||"").localeCompare(b.date||"")||a.createdAt-b.createdAt);
 function setMgrMsg(ok,txt){const m=$("mgrMsg");m.className="msg "+(ok?"ok":"err");m.textContent=txt}
 function fillSelects(){
-  const fs=$("fs"),fo=$("fo"),cs=fs.value,co=fo.value;
+  const fs=$("fs"),fo=$("fo"),fsem=$("fsem"),cs=fs.value,co=fo.value,csem=fsem.value;
   fs.replaceChildren(h("option",{value:""},"Tous"),...STATUSES.map(s=>h("option",{value:s[0]},s[1])));
   const opts=[...new Set(allSorted().map(r=>r.option))].sort();
   fo.replaceChildren(h("option",{value:""},"Toutes"),...opts.map(o=>h("option",{value:o},o)));
-  fs.value=cs;fo.value=opts.includes(co)?co:"";
+  const sems=[...new Set(allSorted().map(r=>r.semester).filter(Boolean))].sort();
+  fsem.replaceChildren(h("option",{value:""},"Tous"),...sems.map(s=>h("option",{value:s},s)));
+  fs.value=cs;fo.value=opts.includes(co)?co:"";fsem.value=sems.includes(csem)?csem:"";
 }
 function filtered(){
-  const q=$("q").value.trim().toLowerCase(),fs=$("fs").value,fo=$("fo").value,d1=$("fd1").value,d2=$("fd2").value;
+  const q=$("q").value.trim().toLowerCase(),fs=$("fs").value,fo=$("fo").value,fsem=$("fsem").value,d1=$("fd1").value,d2=$("fd2").value;
   return allSorted().filter(r=>{
     if(fs&&r.status!==fs)return false;
     if(fo&&r.option!==fo)return false;
+    if(fsem&&r.semester!==fsem)return false;
     if(d1&&r.date<d1)return false;
     if(d2&&r.date>d2)return false;
-    if(q){const hay=(r.teacher+" "+r.option+" "+(r.seance||"")+" "+(r.lines||[]).map(l=>l.designation).join(" ")).toLowerCase();if(!hay.includes(q))return false}
+    if(q){const hay=(r.teacher+" "+r.option+" "+(r.semester||"")+" "+(r.seance||"")+" "+(r.lines||[]).map(l=>l.designation).join(" ")).toLowerCase();if(!hay.includes(q))return false}
     return true;
   });
 }
@@ -713,7 +722,7 @@ function renderSuivi(){
   const w=$("mgrWrap");
   if(!rows.length){w.replaceChildren(emptyBox("Aucune demande ne correspond."));return}
   w.replaceChildren(h("table",null,
-    h("thead",null,h("tr",null,["Date du besoin","Enseignant","Option","Articles","Statut","Réponse",""].map(t=>h("th",null,t)))),
+    h("thead",null,h("tr",null,["Date du besoin","Enseignant","Option","Semestre","Articles","Statut","Réponse",""].map(t=>h("th",null,t)))),
     h("tbody",null,rows.map(r=>{
       const sel=h("select",{"aria-label":"Statut",onchange:e=>setStatus(r.id,e.target.value)},
         STATUSES.map(s=>h("option",{value:s[0],selected:s[0]===r.status},s[1])));
@@ -731,6 +740,7 @@ function renderSuivi(){
         h("td",null,fmtDate(r.date),h("div",{class:"muted"},"envoyée le "+fmtTs(r.createdAt))),
         h("td",null,r.teacher),
         h("td",null,r.option,r.seance?h("div",{class:"muted"},r.seance):null),
+        h("td",null,r.semester?h("span",{class:"tag"},r.semester):h("span",{class:"muted"},"—")),
         h("td",null,itemsList(r.lines),r.note?h("div",{class:"muted"},"Remarque : "+r.note):null),
         h("td",null,sel),
         respTd,
@@ -753,7 +763,7 @@ async function delReq(id){
     renderSuivi();setMgrMsg(true,"Demande supprimée.");
   }catch(e){flash("Suppression impossible : "+e.message,false)}
 }
-["q","fs","fo","fd1","fd2"].forEach(i=>{
+["q","fs","fo","fsem","fd1","fd2"].forEach(i=>{
   $(i).addEventListener("input",()=>{confirmId=null;renderSuivi()});
   $(i).addEventListener("change",()=>{confirmId=null;renderSuivi()});
 });
@@ -764,23 +774,23 @@ $("csvBtn").onclick=()=>{
 $("seedBtn").onclick=()=>{
   if(allSorted().length){setMgrMsg(false,"Des demandes existent déjà : jeu de démonstration non chargé.");return}
   const d=n=>{const t=new Date();t.setDate(t.getDate()+n);return t.toISOString().slice(0,10)};
-  const mk=(teacher,option,seance,date,status,lines,note,response)=>({id:uid(),owner:teacher,teacher,option,seance,date,status,lines,note:note||"",response:response||"",createdAt:Date.now()-Math.floor(Math.random()*1e7)});
+  const mk=(teacher,option,semester,seance,date,status,lines,note,response)=>({id:uid(),owner:teacher,teacher,option,semester,seance,date,status,lines,note:note||"",response:response||"",createdAt:Date.now()-Math.floor(Math.random()*1e7)});
   saveRequests([
-    mk("A. Benali","Soins infirmiers","Pose de voie veineuse",d(2),"nouvelle",
+    mk("A. Benali","Infirmier polyvalent","S1","Pose de voie veineuse",d(2),"nouvelle",
       [{type:"Matériel",designation:"Cathéter 20G",qty:10,unit:"unité(s)"},
        {type:"Consommable",designation:"Compresses stériles",qty:2,unit:"paquet(s)"}]),
-    mk("M. Haddad","Anesthésie-réanimation","Intubation",d(3),"encours",
+    mk("M. Haddad","Infirmier en anesthésie et réanimation","S3","Intubation",d(3),"encours",
       [{type:"Matériel",designation:"Laryngoscope + lame Mac 3",qty:2,unit:"kit(s)"},
        {type:"Consommable",designation:"Sonde d'intubation 7,5",qty:4,unit:"unité(s)"}],"Vérifier les piles",
       "Préparation en cours : retrait possible dès 16 h au magasin."),
-    mk("S. Kaci","Technicien de laboratoire","Coloration de Gram",d(1),"prete",
+    mk("S. Kaci","Laboratoire","S1","Coloration de Gram",d(1),"prete",
       [{type:"Réactif",designation:"Violet de gentiane",qty:250,unit:"mL"},
        {type:"Consommable",designation:"Lames porte-objets",qty:3,unit:"boîte(s)"}],"",
       "Colis prêt, à retirer au magasin avant 17 h."),
-    mk("L. Moreau","Sage-femme","Surveillance fœtale",d(5),"refusee",
+    mk("L. Moreau","Sage-femme","S5","Surveillance fœtale",d(5),"refusee",
       [{type:"Matériel",designation:"Cardiotocographe (réservation)",qty:1,unit:"unité(s)"}],"",
       "Cardiotocographe déjà affecté au bloc ce jour-là. Merci de choisir une autre date."),
-    mk("A. Benali","Soins infirmiers","Pansements",d(7),"nouvelle",
+    mk("A. Benali","Infirmier polyvalent","S3","Pansements",d(7),"nouvelle",
       [{type:"Consommable",designation:"Sérum physiologique 0,9 %",qty:20,unit:"flacon(s)"}])
   ]);
   renderSuivi();
@@ -821,10 +831,10 @@ $("recapCsvBtn").onclick=()=>{
 /* ================= EXPORT CSV (demandes) ================= */
 function exportCsvRequests(rows){
   const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const head=["Date du besoin","Enseignant","Option","Séance","Type","Désignation","Quantité","Unité","Statut","Remarques","Réponse du gestionnaire","Envoyée le"];
+  const head=["Date du besoin","Enseignant","Option","Semestre","Séance","Type","Désignation","Quantité","Unité","Statut","Remarques","Réponse du gestionnaire","Envoyée le"];
   const lines=[head.map(esc).join(";")];
   for(const r of rows)for(const l of (r.lines||[]))
-    lines.push([fmtDate(r.date),r.teacher,r.option,r.seance||"",l.type,l.designation,l.qty,l.unit,sLabel(r.status),r.note||"",r.response||"",fmtTs(r.createdAt)].map(esc).join(";"));
+    lines.push([fmtDate(r.date),r.teacher,r.option,r.semester||"",r.seance||"",l.type,l.designation,l.qty,l.unit,sLabel(r.status),r.note||"",r.response||"",fmtTs(r.createdAt)].map(esc).join(";"));
   const url=URL.createObjectURL(new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));
   const a=h("a",{href:url,download:"demandes-materiel-"+new Date().toISOString().slice(0,10)+".csv"});
   document.body.append(a);a.click();a.remove();
