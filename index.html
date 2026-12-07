@@ -339,24 +339,29 @@ const LS_SHEET_URL="csl_sheet_url_v1";
 /* OPTION PRÉCONFIGURATION : collez ici l'URL de déploiement du script (elle se termine par /exec)
    pour que tous les utilisateurs l'aient déjà — inutile de la saisir sur chaque appareil.
    Laissez vide pour la saisir via la page « Google Sheets » du portail. */
-const SHEET_URL_DEFAUT="https://script.google.com/macros/s/AKfycbxV86Dxy2B1biGAJ5g2W8xRyaYwAb8PK1DIE8FoP2SlVWEh_l_TZlhQWdpK1aHnEvlb/exec";
+const SHEET_URL_DEFAUT="https://script.google.com/macros/s/AKfycby4XD1xjFiZN3W8p3Zr1thGCJWQM5tkhdw2bR6cK5mSOM1wFRllUwUrMV51R1C5YxC1cw/exec";
 let syncWarned=false,lastSyncOk=null;
 function sheetUrl(){
   const saved=String(localStorage.getItem(LS_SHEET_URL)||"").trim();
   return saved||SHEET_URL_DEFAUT;
 }
 function sheetsOn(){return!!sheetUrl()}
-async function api(action,data){
+/* Délai maximal d'attente du script Google. Les premières exécutions après un
+   déploiement ou une longue inactivité (« démarrage à froid ») dépassent
+   souvent 15 s : on laisse désormais 45 s avant d'abandonner. */
+const API_TIMEOUT_MS=45000;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function api(action,data,timeoutMs){
   const url=sheetUrl();
   if(!url)throw new Error("Google Sheets non configuré");
   const ctrl=new AbortController();
-  const t=setTimeout(()=>ctrl.abort(),15000);
+  const t=setTimeout(()=>ctrl.abort(),timeoutMs||API_TIMEOUT_MS);
   let res;
   try{
     res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
       body:JSON.stringify(Object.assign({action:action},data||{})),signal:ctrl.signal});
   }catch(e){
-    throw new Error(e.name==="AbortError"?"délai dépassé (15 s)":"réseau indisponible");
+    throw new Error(e.name==="AbortError"?"délai dépassé ("+Math.round((timeoutMs||API_TIMEOUT_MS)/1000)+" s)":"réseau indisponible");
   }finally{clearTimeout(t)}
   let j;
   try{j=await res.json()}
@@ -597,18 +602,38 @@ $("reqForm").addEventListener("submit",ev=>{
   const req={id:uid(),owner:s.name,teacher,date,option,seance:$("f-seance").value.trim(),
     note:$("f-note").value.trim(),response:"",lines,status:"nouvelle",createdAt:Date.now()};
   const saveLocal=()=>saveRequests(getRequests().concat([req]));
-  const done=()=>{
+  const done=(txt)=>{
     msg.className="msg ok";
-    msg.textContent=sheetsOn()?"✅ Demande envoyée et enregistrée dans Google Sheets. Suivez-la dans « Mes demandes ».":"✅ Demande envoyée. Suivez-la dans « Mes demandes ».";
+    msg.textContent=txt||(sheetsOn()?"✅ Demande envoyée et enregistrée dans Google Sheets. Suivez-la dans « Mes demandes ».":"✅ Demande envoyée. Suivez-la dans « Mes demandes ».");
     resetReqForm();flash("Demande envoyée !");
   };
   if(sheetsOn()){
+    const fail=raison=>{
+      msg.className="msg err";
+      msg.textContent="❌ Envoi impossible ("+raison+"). La demande n'a pas été enregistrée : réessayez dans une minute, ou cliquez sur « Enregistrer le brouillon ». Le script Google peut être lent lors de sa première exécution.";
+      flash("Échec de l'envoi vers Google Sheets.",false);
+    };
     msg.className="msg";msg.textContent="Envoi vers Google Sheets…";
     api("submit",{request:req}).then(()=>{saveLocal();done()})
       .catch(e=>{
-        msg.className="msg err";
-        msg.textContent="❌ Envoi impossible ("+e.message+"). La demande n'a pas été enregistrée : réessayez, ou cliquez sur « Enregistrer le brouillon ».";
-        flash("Échec de l'envoi vers Google Sheets.",false);
+        /* L'annulation côté navigateur n'arrête pas l'exécution côté Google :
+           la demande peut être arrivée malgré le délai. On vérifie avant de conclure. */
+        if(!/délai dépassé|réseau indisponible/.test(e.message)){fail(e.message);return}
+        (async()=>{
+          try{
+            msg.className="msg";msg.textContent="⏳ Envoi lent (le script peut être « froid »). Vérification si la demande est malgré tout arrivée…";
+            await sleep(3000);
+            const j=await api("list",{},15000);
+            if((j.requests||[]).some(x=>x.id===req.id)){
+              saveLocal();
+              done("✅ La demande est bien enregistrée dans Google Sheets (l'envoi était simplement lent). Suivez-la dans « Mes demandes ».");
+              return;
+            }
+            msg.className="msg";msg.textContent="Nouvelle tentative d'envoi…";
+            await api("submit",{request:req});
+            saveLocal();done();
+          }catch(e2){fail(e2.message)}
+        })();
       });
   }else{saveLocal();done()}
 });
