@@ -341,7 +341,7 @@ const LS_SHEET_URL="csl_sheet_url_v1";
 /* OPTION PRÉCONFIGURATION : collez ici l'URL de déploiement du script (elle se termine par /exec)
    pour que tous les utilisateurs l'aient déjà — inutile de la saisir sur chaque appareil.
    Laissez vide pour la saisir via la page « Google Sheets » du portail. */
-const SHEET_URL_DEFAUT="https://script.google.com/macros/s/AKfycby4XD1xjFiZN3W8p3Zr1thGCJWQM5tkhdw2bR6cK5mSOM1wFRllUwUrMV51R1C5YxC1cw/exec";
+const SHEET_URL_DEFAUT="https://script.google.com/macros/s/AKfycbyIAqc8mIHNFfqtuMNw1L3pEglvJXxNk47BRwVFg-RvSANFpctE16afnR8Fcm1wtpLG/exec";
 let syncWarned=false,lastSyncOk=null;
 function sheetUrl(){
   const saved=String(localStorage.getItem(LS_SHEET_URL)||"").trim();
