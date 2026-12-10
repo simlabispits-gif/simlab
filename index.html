@@ -80,6 +80,31 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--mute
 .toast.err{background:var(--bad);color:#fff}
 footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:13px}
 [hidden]{display:none!important}
+
+/* ==== Impression d'une demande ==== */
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body>*:not(#printArea){display:none!important}
+  html,body{background:#fff!important;margin:0!important;color:#000!important}
+  #printArea{display:block!important;color:#000;background:#fff;font:12pt/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea .p-head{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:14px}
+  #printArea .p-title{margin:0 0 4px;font-size:16pt;font-weight:700}
+  #printArea .p-sub{margin:0;font-size:11pt;color:#333}
+  #printArea table{width:100%;border-collapse:collapse;margin:0 0 4px;font-size:11pt}
+  #printArea .p-meta th,#printArea .p-meta td{border:none;border-bottom:1px solid #ccc;padding:5px 8px;text-align:left;vertical-align:top}
+  #printArea .p-meta th{width:36%;color:#444;font-weight:600;text-transform:none;letter-spacing:0;font-size:10.5pt;white-space:normal}
+  #printArea .p-sec{margin:14px 0 6px;font-size:12.5pt;font-weight:700}
+  #printArea .p-items th,#printArea .p-items td{border:1px solid #666;padding:6px 8px;text-align:left;vertical-align:top}
+  #printArea .p-items th{background:#ececec;color:#000;text-transform:none;letter-spacing:0;font-size:10.5pt}
+  #printArea .p-note{border:1px solid #999;border-radius:4px;padding:8px 10px;white-space:pre-wrap}
+  #printArea .p-line{margin:0 0 4px}
+  #printArea .p-sign{display:flex;gap:10mm;margin-top:10mm;page-break-inside:avoid}
+  #printArea .p-sign>div{flex:1}
+  #printArea .p-siglbl{font-size:10.5pt;font-weight:600;margin-bottom:3px}
+  #printArea .p-sigbox{height:22mm;border:1px solid #666;border-radius:4px}
+  #printArea .p-foot{margin:8mm 0 0;border-top:1px solid #999;padding-top:5px;font-size:9.5pt;color:#444}
+}
 </style>
 </head>
 <body>
@@ -100,7 +125,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
   <a href="#/mes" data-nav>Mes demandes</a>
   <a href="#/suivi" data-nav data-mgr hidden>Suivi (gestionnaire)</a>
   <a href="#/recap" data-nav data-mgr hidden>Récapitulatif</a>
-  <a href="#/config" data-nav data-mgr hidden>Google Sheets</a>
+  <a href="#/config" data-nav hidden>Google Sheets</a>
   <span class="nav-user" id="navUser"></span>
   <a href="#/connexion" id="navLogin">Connexion</a>
   <button id="navLogout" hidden>Déconnexion</button>
@@ -132,14 +157,13 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
       </div>
       <div class="card">
         <h3>🗂️ Vous êtes gestionnaire</h3>
-        <p>Traitez les demandes, répondez aux demandeurs, changez leur statut et exportez en CSV.</p>
+        <p>Traitez les demandes, répondez aux demandeurs, changez leur statut, imprimez une demande et exportez en CSV.</p>
         <div class="row">
           <a class="btn primary" href="#/suivi">Suivi des demandes</a>
           <a class="btn" href="#/recap">Récapitulatif</a>
         </div>
       </div>
       <div class="card">
-      </div>
         <h3>🏷️ Signification des statuts</h3>
         <p style="margin-bottom:6px">
           <span class="badge s-nouvelle">Nouvelle</span>
@@ -149,7 +173,8 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
         </p>
         <p class="muted">Une demande ne peut être annulée qu'au statut « Nouvelle ».</p>
       </div>
-    
+    </div>
+    <div class="notice">ℹ️ <strong>Google Sheets</strong> : le portail est relié au classeur du centre — chaque demande y est enregistrée automatiquement (onglet « Demandes », créé à la première demande).<br>🆕 Brouillon automatique du formulaire, reprise d'une demande passée (bouton « Reprendre » dans Mes demandes), réponse du gestionnaire et option « Imprimer la demande après l'envoi ».</div>
   </section>
 
   <!-- ================= CONNEXION ================= -->
@@ -209,6 +234,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
         <button class="primary" type="submit">Envoyer la demande</button>
         <button type="button" id="saveDraftBtn">Enregistrer le brouillon</button>
         <button type="button" id="resetReq">Réinitialiser</button>
+        <label style="display:inline-flex;align-items:center;gap:7px;font-weight:500;font-size:14px;margin:0;cursor:pointer"><input type="checkbox" id="f-print" style="width:auto;padding:0;margin:0;accent-color:var(--brand)"> Imprimer la demande après l'envoi</label>
       </div>
       <p class="msg" id="formMsg" role="status"></p>
     </form>
@@ -218,7 +244,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
   <section class="page" id="p-mes" hidden>
     <div class="card">
       <h2>Mes demandes</h2>
-      <p class="muted" style="margin:0 0 10px">💡 « Reprendre » recopie une demande dans le formulaire « Nouvelle demande » : ajustez la date, les quantités… puis renvoyez-la comme une nouvelle demande. La réponse du gestionnaire, s'il y en a une, apparaît sous le statut.</p>
+      <p class="muted" style="margin:0 0 10px">💡 « Reprendre » recopie une demande dans le formulaire « Nouvelle demande » : ajustez la date, les quantités… puis renvoyez-la comme une nouvelle demande. La réponse du gestionnaire, s'il y en a une, apparaît sous le statut. Le bouton « Imprimer » génère une version papier de la demande (prête à signer).</p>
       <div class="tablewrap" id="mineWrap"></div>
     </div>
   </section>
@@ -285,6 +311,9 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
 
 <div class="toast" id="toast" role="status"></div>
 
+<!-- Zone d'impression : remplie par printReq() au clic sur « Imprimer », visible uniquement à l'impression -->
+<div id="printArea"></div>
+
 <script>
 "use strict";
 
@@ -296,7 +325,7 @@ const UNITS=["unité(s)","boîte(s)","paquet(s)","flacon(s)","mL","L","g","kg","
 const SEMESTERS=["S1","S3","S5"];
 const OPTIONS=["Infirmier polyvalent","Infirmier en anesthésie et réanimation","Infirmier en soins d'urgence et soins intensifs","Infirmier en santé mentale","Infirmier en néonatologie et pédiatrie","Infirmier de bloc opératoire","Infirmier en santé de famille et santé communautaire","Infirmier en gériatrie","Laboratoire","Radiologie","Santé de l'environnement","Statistiques sanitaires","Kinésithérapie","Psychomotricité","Orthoprothésie","Sage-femme","Assistant social","Master oncologie","Master urgentologie","Master pédagogie"];
 
-const LS_REQ="csl_requests_v1",LS_SESSION="csl_session_v1",LS_DRAFT="csl_draft_v1";
+const LS_REQ="csl_requests_v1",LS_SESSION="csl_session_v1",LS_DRAFT="csl_draft_v1",LS_PRINT="csl_print_opt_v1";
 const PAGES=["accueil","connexion","demande","mes","suivi","recap","config"];
 const $=id=>document.getElementById(id);
 const sLabel=k=>(STATUSES.find(s=>s[0]===k)||[,k])[1];
@@ -437,6 +466,35 @@ function badge(s){return h("span",{class:"badge s-"+s},sLabel(s))}
 function itemsList(lines){return h("ul",{class:"items"},(lines||[]).map(l=>h("li",null,h("span",{class:"tag"},l.type),l.designation," – ",l.qty+" "+l.unit)))}
 function emptyBox(txt){return h("div",{class:"empty"},txt)}
 
+/* ---- Impression d'une demande ---- */
+function printReq(id){
+  const r=getRequests().find(x=>x.id===id);if(!r)return;
+  const meta=[["N° de demande",r.id],["Envoyée le",fmtDateTime(r.createdAt)],["Enseignant",r.teacher],
+    ["Date de la séance / besoin",fmtDate(r.date)],["Option / filière",r.option],
+    ["Semestre",r.semester||"—"],["Module / séance",r.seance||"—"]];
+  const lines=r.lines&&r.lines.length?r.lines:null;
+  $("printArea").replaceChildren(h("div",{class:"p-doc"},
+    h("div",{class:"p-head"},
+      h("p",{class:"p-title"},"Demande de matériel, consommables et réactifs"),
+      h("p",{class:"p-sub"},"Centre de simulation et laboratoire")),
+    h("table",{class:"p-meta"},meta.map(m=>h("tr",null,h("th",null,m[0]),h("td",null,m[1])))),
+    h("div",{class:"p-sec"},"Articles demandés"),
+    h("table",{class:"p-items"},
+      h("thead",null,h("tr",null,["Type","Désignation","Quantité","Unité"].map(t=>h("th",null,t)))),
+      h("tbody",null,lines
+        ?lines.map(l=>h("tr",null,h("td",null,l.type),h("td",null,l.designation),h("td",null,String(l.qty)),h("td",null,l.unit)))
+        :h("tr",null,h("td",{colspan:"4"},"Aucun article renseigné")))),
+    r.note?h("div",null,h("div",{class:"p-sec"},"Remarques"),h("div",{class:"p-note"},r.note)):null,
+    h("div",{class:"p-sec"},"Traitement"),
+    h("p",{class:"p-line"},"Statut : ",h("strong",null,sLabel(r.status))),
+    r.response?h("p",{class:"p-line"},"Réponse du gestionnaire : ",r.response,r.responseAt?" (le "+fmtDateTime(r.responseAt)+")":""):null,
+    h("div",{class:"p-sign"},
+      h("div",null,h("div",{class:"p-siglbl"},"Signature de l'enseignant"),h("div",{class:"p-sigbox"})),
+      h("div",null,h("div",{class:"p-siglbl"},"Visa du gestionnaire"),h("div",{class:"p-sigbox"}))),
+    h("p",{class:"p-foot"},"Document imprimé le "+fmtDateTime(Date.now())+" — portail des demandes de matériel, Centre de simulation et laboratoire.")));
+  window.print();
+}
+
 /* ================= CONNEXION ================= */
 function renderConnexion(){
   const s=getSession(),box=$("already");
@@ -571,6 +629,7 @@ function showRepriseBar(p){
 }
 function onEnterDemande(){
   $("opts").replaceChildren(...OPTIONS.map(o=>h("option",{value:o},o)));
+  $("f-print").checked=localStorage.getItem(LS_PRINT)==="1";
   const s=getSession();
   if(s&&!$("f-teacher").value)$("f-teacher").value=s.name;
   if(!$("lines").children.length)$("lines").replaceChildren(makeLine());
@@ -596,6 +655,8 @@ $("resetReq").onclick=resetReqForm;
 $("saveDraftBtn").onclick=()=>saveDraft(false);
 $("reqForm").addEventListener("input",autoSaveDraft);
 $("reqForm").addEventListener("change",autoSaveDraft);
+/* Mémorise le choix de l'option « Imprimer la demande après l'envoi » */
+$("f-print").addEventListener("change",()=>localStorage.setItem(LS_PRINT,$("f-print").checked?"1":"0"));
 $("reqForm").addEventListener("submit",ev=>{
   ev.preventDefault();
   const s=getSession();if(!s)return;
@@ -608,9 +669,11 @@ $("reqForm").addEventListener("submit",ev=>{
     note:$("f-note").value.trim(),response:"",lines,status:"nouvelle",createdAt:Date.now()};
   const saveLocal=()=>saveRequests(getRequests().concat([req]));
   const done=(txt)=>{
+    const doPrint=$("f-print").checked; /* lu avant resetReqForm(), qui remet la case à zéro */
     msg.className="msg ok";
     msg.textContent=txt||(sheetsOn()?"✅ Demande envoyée et enregistrée dans Google Sheets. Suivez-la dans « Mes demandes ».":"✅ Demande envoyée. Suivez-la dans « Mes demandes ».");
     resetReqForm();flash("Demande envoyée !");
+    if(doPrint)printReq(req.id);
   };
   if(sheetsOn()){
     const fail=raison=>{
@@ -659,6 +722,7 @@ function renderMine(){
       h("td",null,itemsList(r.lines),r.note?h("div",{class:"muted"},"Remarque : "+r.note):null),
       h("td",null,badge(r.status),r.response?h("div",{class:"resp"},"💬 Réponse du gestionnaire : "+r.response):null),
       h("td",null,h("div",{class:"row"},
+        h("button",{type:"button",onclick:()=>printReq(r.id)},"Imprimer"),
         h("button",{type:"button",onclick:()=>reprendreReq(r.id)},"Reprendre"),
         r.status==="nouvelle"?h("button",{type:"button",class:"danger",onclick:()=>cancelReq(r.id)},"Annuler"):null)))))));
 }
@@ -744,7 +808,8 @@ function renderSuivi(){
         h("td",null,itemsList(r.lines),r.note?h("div",{class:"muted"},"Remarque : "+r.note):null),
         h("td",null,sel),
         respTd,
-        h("td",null,del));
+        h("td",null,h("div",{class:"row"},
+          h("button",{type:"button",onclick:()=>printReq(r.id)},"Imprimer"),del)));
     }))));
 }
 async function setStatus(id,val){
