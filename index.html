@@ -559,8 +559,7 @@ function printReq(id){
     h("p",{class:"p-line"},"Statut : ",h("strong",null,sLabel(r.status))),
     r.response?h("p",{class:"p-line"},"Réponse du gestionnaire : ",r.response,r.responseAt?" (le "+fmtDateTime(r.responseAt)+")":""):null,
     h("div",{class:"p-sign"},
-      h("div",null,h("div",{class:"p-siglbl"},"Signature de l'enseignant"),h("div",{class:"p-sigbox"})),
-      h("div",null,h("div",{class:"p-siglbl"},"Visa du gestionnaire"),h("div",{class:"p-sigbox"}))),
+      h("div",null,h("div",{class:"p-siglbl"},"Signature de l'enseignant"),h("div",{class:"p-sigbox"}))),
     h("p",{class:"p-foot"},"Document imprimé le "+fmtDateTime(Date.now())+" — portail des demandes de matériel, Centre de simulation et laboratoire.")));
   window.print();
 }
