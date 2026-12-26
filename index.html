@@ -105,6 +105,18 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
   #printArea .p-sigbox{height:22mm;border:1px solid #666;border-radius:4px}
   #printArea .p-foot{margin:8mm 0 0;border-top:1px solid #999;padding-top:5px;font-size:9.5pt;color:#444}
 }
+
+/* ---- Catalogue du matériel ---- */
+.mat-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:16px;margin-top:12px}
+.mat-col{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
+.mat-col h3{margin:0;font-size:15px}
+.mat-col .count{color:var(--muted);font-size:12.5px;margin:2px 0 8px}
+.mat-list{max-height:430px;overflow:auto;margin:0;padding:0;list-style:none}
+.mat-list li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);font-size:13.5px;line-height:1.35}
+.mat-list li span{flex:1}
+.mat-list li button{flex:none;width:24px;height:24px;padding:0;border-radius:6px;border:1px solid var(--line);background:var(--brand-l);color:var(--brand-d);font-weight:700;line-height:1;cursor:pointer}
+.mat-list li button:hover{background:var(--brand);color:#fff}
+.mat-empty{color:var(--muted);font-size:13.5px;padding:8px 0}
 </style>
 </head>
 <body>
@@ -123,6 +135,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
   <a href="#/accueil" data-nav>Accueil</a>
   <a href="#/demande" data-nav>Nouvelle demande</a>
   <a href="#/mes" data-nav>Mes demandes</a>
+  <a href="#/materiel" data-nav>Matériel</a>
   <a href="#/suivi" data-nav data-mgr hidden>Suivi (gestionnaire)</a>
   <a href="#/recap" data-nav data-mgr hidden>Récapitulatif</a>
   <a href="#/config" data-nav hidden>Google Sheets</a>
@@ -223,6 +236,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
       </div>
       <div class="lines">
         <label>Articles demandés *</label>
+        <p class="muted" style="margin:0 0 8px;font-size:13px">Un article absent de la liste ? Écrivez-le simplement dans « Désignation » : la saisie libre est acceptée.</p>
         <div id="lines"></div>
         <button type="button" id="addLine">+ Ajouter un article</button>
       </div>
@@ -285,6 +299,21 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
     </div>
   </section>
 
+
+  <!-- ================= LISTE DU MATÉRIEL ================= -->
+  <section class="page" id="p-materiel" hidden>
+    <div class="card">
+      <h2>Liste du matériel, des consommables et des réactifs</h2>
+      <p class="muted" style="margin-top:0">Catalogue du centre de simulation et du laboratoire. Cliquez sur <strong>+</strong> pour ajouter un article à une nouvelle demande.</p>
+      <div class="grid">
+        <div><label for="mat-q">Recherche</label><input id="mat-q" placeholder="Nom d'article (ex. sonde, gélose, seringue…)" autocomplete="off"></div>
+      </div>
+      <p class="msg" id="matCount" style="margin:10px 0 0"></p>
+      <div id="matFree" class="notice" hidden style="margin:10px 0 0"></div>
+      <div class="mat-cols" id="mat-cols"></div>
+    </div>
+  </section>
+
   <!-- ================= GOOGLE SHEETS ================= -->
   <section class="page" id="p-config" hidden>
     <div class="card" style="max-width:680px;margin:0 auto">
@@ -321,12 +350,15 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
 const CODE_GESTIONNAIRE="GEST-2025"; /* utilisé uniquement si le portail n'est pas relié à Google Sheets */
 const STATUSES=[["nouvelle","Nouvelle"],["encours","En préparation"],["prete","Prête"],["refusee","Refusée"]];
 const TYPES=["Matériel","Consommable","Réactif"];
+const CATALOGUE={"Matériel":["SOUMIER METALIQUE","Collecteur d'aiguilles","Chaise roulante","Table gynécologique","Paravent","Pesé personne","Porte sérum","Escarbot","Chariot à pensement","Pése bébé mécanique","Appareil à glycémie capilaire","Appareil à tension Adulte","Appareil à tension pédiatrique","Stéthoscope","Laryngoscope","Pousse seringue","Moniteur multiparamétrique compact","IMSIT intramusculaire et Hip Injection","Bras de perfusion multi veines iv pédiatrique","Kit plaies brulées","Mannequin RCP enfant","Mannequin adulte","Simulateur de cathétérisme /Lavement Féminin","Simulateur de cathétérisme /Lavement Masculin","Simulation veines périphérique complet","Simulateur de suture avec système d'évaluation","Simulateurs nouveau-nés","mannequin Enfant pour massage cardiaque","Section corps humain artificielle","Squelette","Set de suture","Respirateur artificiel","TOISE POUR ADULTE","TOISE PEDIATRIQUE","HARICOT","TOMBOUR EN INOX","Appariel tension pédiatiaque","Canne","Boîte d'instruments","Bras de perfusion","Négatoscope","simulateur de formation de sage-femme","Mannequin de simulation pour exmen gynécologique et dépistage de cancer du col utérin","Les seins en silicone","Torse d'accouchement maternel","Seins Phantom simulator","Nouveau né","Fœtus","Modèle bassin osseux féminin","modèle anatomique d'appareil génitale","Vulve","Placenta","Champ de bloc opératoire","Aspirateur manuel","Cuvette"],"Consommable":["Alcool à 70° 50 ml","Alcool à 90 (1L)","Bande de gaze(05cm)","Bande de gaze(10cm)","Bande de gaze(20cm)","Bandlette a urine","Batadine rouge flacon de 125 ml","Batadine bleu flacon de 125 ml","Comprese stérile (20cm) bte de 10","Comprese stérile (30cm) bte de 10","Comprese stérile (40cm) bte de 10","Coton hydrophile 250g","Eau oxygenée 60ml","Eosine acqueuse 2°/° pulvérisateur PM","Vaseline blanche 1 kg","Sparadrap perforé 18cm","Sparadrap perforé 10 cm","CHRHEXIDINE 4%","Huile de paraffine 1 L","coton carde 500g","Coton carde 250g","Bande strapping tensoplate 6cm","Bande strapping tensoplate 7-8cm","Bande strapping tensoplate 15cm","Bande strapping tensoplate20cm","Jersey 5*10 cm","Jersey 4*15 cm","Jersey 5*5cm","Lingettes désinfectantes antiseptique","Set de pancement","Bonde platre 3*15cm","Bonde platre 20cm","Bonde platre 3*10cm","Masque laryngé fastrack taille 3-4","Masque laryngé n°5","Masque laryngé n°4","Masque laryngé n°3","Masque laryngé n°2","Masque laryngé n°1,2","Masque laryngé n°1","Sonde d'intubation armée","Guide de sonde d'intubation adulte","Drai de kheir","mini nébulisateur avec masque adulte","mini nébulisateur avec masque enfant","Alése de lit jetable(Unité)","Gant de menage (paire)","sac a poubelle","Soft bande","sac des déchets a rique","Cannule tracheotomie 8 ch","Cannule tracheotomie 6,5 ch","Cannule tracheotomie 5 ch","Cannule tracheotomie 3,6 ch","Cannule tracheotomie 3 ch","Cannule tracheotomie 2,4 ch","Aspirateur manuel","Bavettes FFP2","Calot pour chirurgien sachet de 100","Canule de guedel différent taille","Clamp ombolical U,U Blanc","Garrot","Mandrins pour sonde trachéale","Sonde endotrachéale néonatale 2-2,5-3","Sonde d'intubation selective droiteet gauche","drain thoracique ch 28","Les epicranienne","Sonde d'intubation","bistouris prémonté (mache+lame)","Lame de bistouri(boite de 100)","Sonde vesicales adulte(unité)","Sonde vesicales enfant 6 ch","Sonde vesicales enfant 8 ch","Sonde gastrique 20ch","Sonde gastrique 18 ch","Sonde gastrique 16 ch","Sonde gastrique 12 ch","Sonde gastrique 14 ch","Sonde gastrique 10 ch","Sonde gastrique 08 ch","Sonde gastrique 06 ch","Lunette a oxygene pédiatrique","Lunette a oxygene adulte","Lunette a oxygene néonatale","Masque a oxygene","Sondes d'aspiration 8 ch","Sondes d'aspiration différent taille","Electrode pour ECG","Talc (Flacon)","Tire lait","I-gel jaune","I-gel bleu","I-gel rose","Masque nasale ventilateur","Pérfuseur","Transfuseur","Coupe angle","Métre ruban","Seringue a insuline 1cc","Seringue 1ml","Seringue de 10ml","Seringue de 2,5ml","Seringue de 20ml","Seringue de 5ml","Seringue de 60ml","Drain de redon 14FG","sac de colostomie","Inos clean sachet de 25ml","Bracellet d'identification nouveau né bleu et rose","Aiguille pour prélévement g21 (boite de 100 u)","Corps de prelevemnet P,M","Poche a urine","Petit champs stérile","Petit champs troué stérile","Charlotte inférmiére","Compresses bors tissés","Brosse cherurgicales jettable","Couche nouveau né (Unité)","Doigtiers jetables 100 piéces","Flacon pissette (150ml)","Flacon pissette (250ml)","Flacon pissette (500 ml)","Gel antiseptique pour les mains 100ml","Masques à Uu(Boite)","Sérum physiologique salé 250ml","Sérum physiologique glucosé 250ml","Abaisse langue (Unité)","Bande de crépe 3*10cm","Bande de crépe 3*5cm","Bande de crépe 7cm","Batadine jaune flacon de 125 ml","Intranule","Gant de toilette","Tube de prélévement","Brosse de cheveaux","Veine de rechange pour les bras","Gaze hydrophile paquet","Médicament","Thermometre electronique","Gants à usage unique differ taille(boite)","Gant en latex stérile N7,5 et N7(Bte de 50 paires)","Surblouses","Bandelette pour glucométre(boite de 25)","Piqueur (bte)","Thérmométre airiculaire","Thérmométre Frontale","Flacon barboteur","Fils de suture","Cedex bidon de 5l","Brosse chirugicale autoclave"],"Consommable de laboratoire":["Boite petrie en plastique stérile diam 90mm","Boite petrie en plastique stérile diam 60mm","Boite de tube de westergreena","Tube à hémolyse en verre","Tube à hémolyse en plastique","Sachet des embouts jaune","Sachet des embouts bleu","Micropipette 100-1000Ul","Aspirateur manuel pour pipette","Lames portes objet slides boite de 50unité","Enses de 10ul jetable (sachet de 20unité)","Boîte de Petri en verre (D=90)","Boîte de Petri en verre (D=60)","Abaisse-langue","Bec benzène","Lamelles","Baguette en verre","Verre doseur en plastique 250 mL","Éprouvette graduée en verre 250 mL","Éprouvette graduée en verre 25 mL","Éprouvette graduée en verre 500 mL","Éprouvette 1000 mL en verre","Bécher 150 mL","Bécher 250 mL","Entonnoir 75 mm","Ballon à fond plat 1000 mL","Verre à pied 250 mL","Erlenmeyer 250 mL","Erlenmeyer 500 mL","Éprouvette graduée en verre 50 mL","Éprouvette graduée en plastique 1000 mL","Éprouvette graduée en plastique 250 mL","Éprouvette graduée en plastique 100 mL","Éprouvette graduée en plastique 50 mL","Éprouvette graduée en plastique 25 mL","Éprouvette graduée en plastique 10 mL","Pipette de Westergren","Pipette jaugée 10 mL","Pipette jaugée 5 mL","Pipette jaugée 2 mL","Pipette jaugée 1 mL","Pipette graduée 10 mL","Support de burette","Agitateur magnétique","Burette 25 mL","Flacon brun vide","Nacelles de pesée antistatiques format moyen","Tube de prélèvement sous vide","Papier indicateur pH universel en rouleau de 5 m","Panier porte-pipette 145*648","Pissette colorée 250 mL","Entonnoir 50 à 200 mL diam. 100 mm","Mortier de laboratoire blanc à bec verseur","Marqueur universel laboratoire","Plaque TPHA en U avec couvercle","Malassez double puits","Bonbonnes col étroit rondes avec robinets et bouchons à vis","Flacon de stockage cryogénique cryotube","Fiole en verre avec bouchon 2 L","Fiole en verre avec bouchon 1 L","Fiole avec bouchon 500 mL","Fiole en verre avec bouchon 250 mL","Fiole en verre avec bouchon 100 mL","Plaque opaline pour groupage 30*15 cm","Pipette graduée 1 mL","Pipette graduée 2 mL","Erlenmeyer 200 mL","Corps de prélèvement veineux réutilisable","Pots pour coprologie 120 mL","Décolle-adhésif"],"Réactif":["ANTIMECROBIAL TEST","GLUCOSE LR(200ml)","KIT POUR REACTIFS DU GLUCOSE","KIT POUR LE DOSAGE DE L'UREE","ANTI-B MONOCLONAL(10ml)","ANTI-D(lgM/lgG) MONOCLONAL(10ml)","ANTI-A MONOCLONAL(10ml)","ANTI A,B MONOCLONAL(10ml)","ANTI-C+D+E MONOCLONAL","BILIRUBIN","URINE TOTAL PROTEINE","CHOLESTEROLE(200ml)","CHOLESTEROLE HDL(50ml)","CREATININE LR(RATIO 1+1)","TOTAL PROTEIN LR","TRYGLYCERIDES","CRP","CRP Test immun turbidimétrique","GPT-ALT LR","GOT-AST LR","ASPARTATE AMINOTRANSFERASE(AST/GOT)","PROTEIN(TOTAL)","PRECISE NORME (5ml)","PRECISE PATH (5ml)","CREATININE","ALCALIN PHOSPHATASE(ALP)AMP","TPHA 100T KIT","TPHA KIT(200TEST)","ALBUMIN","HDL CHOLEST PEG 6000LR","CALCIUM CPC LR (RATIO1+1)","BIOMERIEUX MILIEU UREE INDOLE","NEOPLASTINE","BIO-CK","BIO-TP","BIOLABO EXTROL-N","BIOLABO EXATROL-P","ANTI-A (ABO1)","ANTI-B (ABO2)","ANTI-A,B(ABO3)","ANTI-D(RH1) TOTEM","A.H.G ELITE (VERT)","ANTI GLOBULINE HUMAINE VERTE EN FLACON 10ML","CLINICAL IN VITRO DIAGNOSTIC REAGENT KIT","ALANINE AMINOTRANSFERASE","H.pylori Ag","CHOLINESTERASE","GALERIE API","REVELATEURS","MAY GRUNWALD GIEMSA STAIN 2*1L","EAU OXYGENEE POUR BACTERIOLOGIE 1L","EMPOIS D'AMIDON","ETHANOL ABSOLU 2,5 L","ACETONE 1L","NITRIC ACIDE 65% 2,5L","NITRIC ACIDE 70%","AMMONIAQUE 25% 1L","HYDROCHLORIQUE ACIDE 37%","TAMPON PH7","ETHER RECTIFIE","MAY GRUNWALD SOLUTION 1L","GIEMSA R SOLUTION 1L","ACIDE SULFURIQUE PUR1L","ETHER DE PETROLE","AMMONIA SOLUTION 30% 1L","POTASSIUM HYDROXYDE N/10 1L","POTASSIUM HYDROXYDE 30% 1L","ACIDE CHLORHYDRIQUE 30% et 32% 1L","ACIDE CHLORHYDRIQUE 37%","ACIDE CHLORHYDRIQUE PUR 1L","POTASSIUM PERGMANGANATE 1L","PERMANGANATE DE POTASSIUM KMnO4 (100g)","SILVER NITRATE CONCENTRE 0,1 MOL","CHROMATE DE POTASSIUM 500G","SODIUM THIOSULFATE 250g","THIOSULFATE DE SUDIUM ULTA PUR (500g)","SODIUM THIOSULFATE(1kg)","SULFATE FERREUX 250G","ARGENT NITRATE 250G","ACIDE OXALIQUE PUR 250G","AMMONIUM CHLORURE 250G","PHENOPHTALEINE 250G","ETHYLENE TETRA-ACETIQUE ACIDE DISODIUM SEL 99% 1000G","ACETATE D'ETHYLE ADRICHE C4H8O2 (L)","SODIUM CHLORIDE","SODIUM CARBONATE ANHYDROUS","SODIUM SULFATE 250G","BROMOTHYMOL BLUE 50G","SODIUM HYDROCARBONATE","SODIUM HYDROXYDE PELLETS","ACIDE ACETIQUE","POTASSIUM DICHROMATE 99,5%","ACIDE ASCORBIQUE","FAST COLOR KIT","ACIDE SULFIRIQUE","Bleu de Methylene 100g","May Grunwald en poudre 25G","GiEMSA poudre 25G","CRYSTAL violet 25 G","Methylorange practical grade 100g","Solvachim 125 ml","HELIANTINE A 0,1%","POTASSIUM IODATE 250g","POTASSIUM IODURE 250G","SODIUM HYDROXYDE PUR 500G","ERIOCHROME BLACK T100g","COLUMBIA AGAR BASE 500g","KLIGLER-HAJNA500g","GELOSE MRS MRS AGAR 500g","BOUILLON NUTRITIF","GELOSE NUTRITIF A 2% 500g","COLUMBIA CNA AGAR BASE 500g","GELOSE POUR DENOMBREMENT(PCA) 500g","GELOSE HEKTOEN AGAR 500g","GELOSE CLED 500G","GELOSE DE MUELLER HINTON 500G","D NASE AGAR","GELOSE CHAMPMAN AU MANNITOL","CITRATE AGAR","SODIUM HYDROGEN CARBONATE","AGAR BACTERIOLOGIQUE TYPE E 500G","GELOSE DE MACCONKEY","GELOSE SALMONELLA-SHIGELLA","GELOSE DE SABOURAUD DEXTROSE","BIL ESCULINE AZIDE AGAR","GELOSE DE SLANETZ ET BARTLEY","HUIL DE PARAFINE BP /USP1L","SODIUM BICARBONATE PUR 1kg","FUSHINE DE ZEIHL 1L","VIOLET DE GENTIANE 1L","ALCOOL ABSOLU à 99,8% 1L","SODIUM CHLORIDE EXTRA PUR","KIT DE COLORATION GRAM","LIQUER DE LUGOL AVEC 0,4% DE IODE (DILUE)","LUGOL","BLUE METHYLEN","FUSHINE DE ZEIHL PHENIQUE 125ML","BLUE METHYLEN PHENICTED","OXALATE CRUSTAL VIOLET","DIFFERENCIATEUR RAPIDE (ALCOOL/ACETONE)","VIOLET DE GENTIANE PHENIQUE","DILUENT POUR LES ECHANTILLANT DE SANG TOTAL 20L","LYSE-ABX3","METHANOL 99,8% 2,5L","POTASSIUM CHLORURE 1kg","ETHANOL ABSOLU 5l 99,9%","KIT D'EXTRACTION D'ADN(kit)","SOLUTION CHLORURE DE SODIUM(Nacl)/POCHE DE 250ML","SAFRANINE 1% 100ML","LUGOL 100ML","VIOLET DE GENTIANE 100ML","TEST D'OXYDASE(tube)","HUIL A IMMERSION 100ml","ALCOOL CETONIQUE 1L","ALCOOL 500ML","eau physiologique(boite de 45 empoules)","BLEU DE LACTOPHENOL 125ML","Bleu patentév(E131)","SEL DE MOHR(500g)","SILICE SiO2(1kg)","SODIUM PHOSPHATE MONOBASIQUE NaH2PO4(500g)","SULFATE DOUBLE DE FER ET D'AMMONIUM(500g)","KIT POUR CULTURE ANAEROBIES","SULFITE DE SODIUM EN POUDRE (500g)"]};
+const CAT_TYPE={};for(const c in CATALOGUE){const t=c.indexOf("Consommable")===0?"Consommable":c;for(const n of CATALOGUE[c])CAT_TYPE[n]=t;}
+
 const UNITS=["unité(s)","boîte(s)","paquet(s)","flacon(s)","mL","L","g","kg","kit(s)"];
 const SEMESTERS=["S1","S3","S5"];
 const OPTIONS=["Infirmier polyvalent","Infirmier en anesthésie et réanimation","Infirmier en soins d'urgence et soins intensifs","Infirmier en santé mentale","Infirmier en néonatologie et pédiatrie","Infirmier de bloc opératoire","Infirmier en santé de famille et santé communautaire","Infirmier en gériatrie","Laboratoire","Radiologie","Santé de l'environnement","Statistiques sanitaires","Kinésithérapie","Psychomotricité","Orthoprothésie","Sage-femme","Assistant social","Master oncologie","Master urgentologie","Master pédagogie"];
 
 const LS_REQ="csl_requests_v1",LS_SESSION="csl_session_v1",LS_DRAFT="csl_draft_v1",LS_PRINT="csl_print_opt_v1";
-const PAGES=["accueil","connexion","demande","mes","suivi","recap","config"];
+const PAGES=["accueil","connexion","demande","mes","suivi","recap","materiel","config"];
 const $=id=>document.getElementById(id);
 const sLabel=k=>(STATUSES.find(s=>s[0]===k)||[,k])[1];
 
@@ -435,6 +467,43 @@ function renderChrome(){
   else{u.textContent="";lo.hidden=true;lg.hidden=false}
 }
 
+
+/* ================= LISTE DU MATÉRIEL (catalogue) ================= */
+let pendingArticle=null;
+function addArticleToRequest(n){pendingArticle=n;go("demande");}
+function renderMateriel(){
+  const q=($("mat-q").value||"").trim().toLowerCase();
+  const box=$("mat-cols");box.replaceChildren();
+  let shown=0;
+  for(const c in CATALOGUE){
+    const items=CATALOGUE[c].filter(n=>!q||n.toLowerCase().includes(q));
+    shown+=items.length;
+    const ul=h("ul",{class:"mat-list"},
+      items.length?items.map(n=>h("li",null,h("span",null,n),
+        h("button",{type:"button",title:"Ajouter à une demande","aria-label":"Ajouter "+n,onclick:()=>addArticleToRequest(n)},"+")))
+      :[h("li",{class:"mat-empty"},"Aucun article.")]);
+    box.append(h("div",{class:"mat-col"},
+      h("h3",null,c),h("div",{class:"count"},items.length+" article"+(items.length>1?"s":"")),ul));
+  }
+  $("matCount").textContent=shown+" article"+(shown>1?"s":"")+" affiché"+(shown>1?"s":"")+" sur "+Object.values(CATALOGUE).reduce((a,b)=>a+b.length,0)+".";
+  const free=$("matFree");
+  const exact=q&&Object.values(CATALOGUE).some(a=>a.some(n=>n.toLowerCase()===q));
+  if(q&&!exact){
+    free.replaceChildren("Article absent de la liste : ",
+      h("button",{type:"button",onclick:()=>addArticleToRequest(($("mat-q").value||"").trim())},"Ajouter « "+($("mat-q").value||"").trim()+" » à une demande"));
+    free.hidden=false;
+  }else{free.hidden=true;free.replaceChildren();}
+}
+$("mat-q").addEventListener("input",renderMateriel);
+
+/* Datalist d'autocomplétion pour la désignation des articles */
+(function(){
+  const dl=document.createElement("datalist");dl.id="articles";
+  const seen=new Set();
+  for(const c in CATALOGUE)for(const n of CATALOGUE[c]){if(!seen.has(n)){seen.add(n);const o=document.createElement("option");o.value=n;dl.appendChild(o);}}
+  document.body.appendChild(dl);
+})();
+
 /* ==== Routeur (pages = sections) ==== */
 function go(p){if(location.hash==="#/"+p)route();else location.hash="#/"+p}
 function route(){
@@ -456,6 +525,7 @@ function route(){
   if(p==="mes")renderMine();
   if(p==="suivi")renderSuivi();
   if(p==="recap")renderRecap();
+  if(p==="materiel")renderMateriel();
   if(p==="config")renderConfig();
   if(sheetsOn()&&(p==="mes"||p==="suivi"||p==="recap"))refreshRequests(true);
   window.scrollTo({top:0});
@@ -540,7 +610,9 @@ function makeLine(pre){
   pre=pre||{};
   const type=h("select",{"aria-label":"Type"},TYPES.map(t=>h("option",{value:t},t)));
   if(TYPES.includes(pre.type))type.value=pre.type;
-  const des=h("input",{placeholder:"Désignation (ex. Cathéter 20G, NaCl 0,9 %)","aria-label":"Désignation",value:pre.designation||""});
+  const des=h("input",{placeholder:"Désignation (ex. Cathéter 20G, NaCl 0,9 %)","aria-label":"Désignation",value:pre.designation||"",list:"articles","autocomplete":"off"});
+  const applyType=()=>{const t=CAT_TYPE[(des.value||"").trim()];if(t)type.value=t;};
+  des.addEventListener("change",applyType);des.addEventListener("blur",applyType);
   const qty=h("input",{type:"number",min:"0.01",step:"any",placeholder:"Qté","aria-label":"Quantité",value:pre.qty||""});
   const unit=h("select",{"aria-label":"Unité"},UNITS.map(u=>h("option",{value:u},u)));
   if(UNITS.includes(pre.unit))unit.value=pre.unit;
@@ -633,6 +705,7 @@ function onEnterDemande(){
   const s=getSession();
   if(s&&!$("f-teacher").value)$("f-teacher").value=s.name;
   if(!$("lines").children.length)$("lines").replaceChildren(makeLine());
+  if(pendingArticle){const nm=pendingArticle;pendingArticle=null;const l=makeLine({designation:nm,type:CAT_TYPE[nm]||"Matériel",qty:1,unit:"unité(s)"});const rows=[...$("lines").children];const blank=rows.length===1&&!rows[0]._get().designation&&!rows[0]._get().qty;if(blank)$("lines").replaceChildren(l);else $("lines").append(l);}
   hideBars();
   if(pendingReprise){
     const p=pendingReprise;pendingReprise=null;
